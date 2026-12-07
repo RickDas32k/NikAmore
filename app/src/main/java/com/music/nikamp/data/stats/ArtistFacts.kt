@@ -12,12 +12,17 @@ import com.music.nikamp.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
 import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -121,20 +126,62 @@ object ArtistFacts {
 
     private val ready: Boolean get() = this::file.isInitialized
 
-    /** Whether a genre chart can be drawn at all on this build and these settings. */
+    /** Whether a genre chart can be drawn for the current settings. */
     val genresAvailable: Boolean
-        get() = AppSettings.replayGenres.value && BuildConfig.LASTFM_API_KEY.isNotBlank()
+        get() = AppSettings.replayGenres.value
 
     // ── Reading ─────────────────────────────────────────────────────────────
     //
-    // None of these reach the network. The Replay is drawn from what is already
-    // known, and an artist that isn't yet simply keeps the track's sleeve and no
-    // genre this time round. Asking here would put a round trip per artist
-    // behind a page that opens with fifty of them on it.
+    // None of these reach the network synchronously. Stored genres come first,
+    // followed by instant local inference from artist/track/album signals so
+    // the chart renders immediately while background enrichment refines it.
 
-    fun genresFor(artist: String): List<String> {
+    fun genresFor(
+        artist: String,
+        songHints: List<String> = emptyList(),
+        albumHints: List<String> = emptyList(),
+    ): List<String> {
         if (!genresAvailable) return emptyList()
-        return known[key(artist)]?.genres.orEmpty()
+        val stored = known[key(artist)]?.genres
+        if (!stored.isNullOrEmpty()) return stored
+        return inferLocalGenres(artist, songHints, albumHints)
+    }
+
+    /** Cached median release year for [artist], or null if unknown. */
+    fun eraYearFor(artist: String): Int? = known[key(artist)]?.eraYear
+
+    /**
+     * Warms genres/release years for top missing [artists] within a brief bound so
+     * Recap slides have rich genres and Listening Age data ready when opened.
+     */
+    suspend fun warmMissing(artists: List<String>) {
+        if (!ready || artists.isEmpty()) return
+        val targets = artists
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.length <= MAX_NAME_LENGTH }
+            .distinctBy(::key)
+            .filter { name ->
+                val entry = known[key(name)]
+                entry == null || (genresAvailable && entry.genres.isEmpty()) || entry.eraYear == null
+            }
+            .take(WARM_ARTISTS_LIMIT)
+        if (targets.isEmpty()) return
+        withTimeoutOrNull(WARM_TIMEOUT_MS) {
+            coroutineScope {
+                targets.map { name ->
+                    async(Dispatchers.IO) {
+                        val existing = known[key(name)]
+                        if (existing?.browseId == null) {
+                            runCatching { fetchCard(name) }
+                        }
+                        if (genresAvailable && (existing?.genres.isNullOrEmpty() || existing?.eraYear == null)) {
+                            runCatching { fetchGenres(name) }
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        _revision.value++
     }
 
     /** A picture of the artist, or null to fall back to whatever the row has. */
@@ -167,7 +214,7 @@ object ArtistFacts {
         // a miss is as often a dropped connection as an unknown artist.
         val wantsCard = browseId == null &&
             System.currentTimeMillis() - cardAt > TimeUnit.DAYS.toMillis(RETRY_DAYS)
-        val wantsGenres = genresAvailable && genres.isEmpty() &&
+        val wantsGenres = genresAvailable && (genres.isEmpty() || eraYear == null) &&
             System.currentTimeMillis() - genresAt > TimeUnit.DAYS.toMillis(RETRY_DAYS)
         return wantsCard || wantsGenres
     }
@@ -189,7 +236,7 @@ object ArtistFacts {
                 runCatching { fetchCard(name) }
                     .onFailure { Log.w(TAG, "Artist lookup failed for $name", it) }
             }
-            if (genresAvailable && existing?.genres.isNullOrEmpty()) {
+            if (genresAvailable && (existing?.genres.isNullOrEmpty() || existing?.eraYear == null)) {
                 runCatching { fetchGenres(name) }
                     .onFailure { Log.w(TAG, "Genre lookup failed for $name", it) }
             }
@@ -229,31 +276,133 @@ object ArtistFacts {
     }
 
     private fun fetchGenres(name: String) {
-        val url = "https://ws.audioscrobbler.com/2.0/?method=artist.gettoptags" +
-            "&artist=${Uri.encode(name)}" +
-            "&api_key=${Uri.encode(BuildConfig.LASTFM_API_KEY)}" +
-            "&autocorrect=1&format=json"
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-        val body = Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return
-            response.body?.string()
-        } ?: return
+        val resolved = mutableListOf<String>()
+        var eraYear: Int? = known[key(name)]?.eraYear
 
-        val tags = runCatching {
-            Json.parseToJsonElement(body).jsonObject["toptags"]
-                ?.jsonObject?.get("tag")?.jsonArray
-                ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
-        }.getOrNull().orEmpty()
+        if (BuildConfig.LASTFM_API_KEY.isNotBlank()) {
+            val lfmUrl = "https://ws.audioscrobbler.com/2.0/?method=artist.gettoptags" +
+                "&artist=${Uri.encode(name)}" +
+                "&api_key=${Uri.encode(BuildConfig.LASTFM_API_KEY)}" +
+                "&autocorrect=1&format=json"
+            val req = Request.Builder().url(lfmUrl).header("User-Agent", USER_AGENT).build()
+            val body = runCatching {
+                Http.client.newCall(req).execute().use { response ->
+                    if (response.isSuccessful) response.body?.string() else null
+                }
+            }.getOrNull()
+            if (body != null) {
+                val tags = runCatching {
+                    Json.parseToJsonElement(body).jsonObject["toptags"]
+                        ?.jsonObject?.get("tag")?.jsonArray
+                        ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
+                }.getOrNull().orEmpty()
+                resolved += tags.asSequence().mapNotNull { canonical(it) }.distinct().take(MAX_GENRES_PER_ARTIST)
+            }
+        }
 
-        val genres = tags.asSequence()
-            .mapNotNull { canonical(it) }
-            .distinct()
-            .take(MAX_GENRES_PER_ARTIST)
-            .toList()
+        if (resolved.isEmpty() || eraYear == null) {
+            val (itunesGenres, itunesEra) = fetchItunesMetadata(name)
+            if (resolved.isEmpty()) resolved += itunesGenres
+            if (eraYear == null) eraYear = itunesEra
+        }
+
+        if (resolved.isEmpty()) {
+            resolved += inferLocalGenres(name)
+        }
 
         val entry = known[key(name)] ?: StoredArtist(key = key(name))
-        known[key(name)] = entry.copy(genres = genres, genresAt = System.currentTimeMillis())
+        known[key(name)] = entry.copy(
+            genres = resolved.distinct().take(MAX_GENRES_PER_ARTIST),
+            genresAt = System.currentTimeMillis(),
+            eraYear = eraYear ?: entry.eraYear,
+        )
         dirty = true
+    }
+
+    private fun fetchItunesMetadata(name: String): Pair<List<String>, Int?> {
+        val url = "https://itunes.apple.com/search?term=${Uri.encode(name)}&entity=album&limit=6&media=music"
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        val body = runCatching {
+            Http.client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) response.body?.string() else null
+            }
+        }.getOrNull() ?: return emptyList<String>() to null
+
+        val targetKey = key(name)
+        val results = runCatching {
+            Json.parseToJsonElement(body).jsonObject["results"]?.jsonArray
+        }.getOrNull().orEmpty()
+
+        val genreCounts = LinkedHashMap<String, Int>()
+        val years = mutableListOf<Int>()
+        val currentYear = LocalDate.now().year
+        results.forEach { elem ->
+            val obj = runCatching { elem.jsonObject }.getOrNull() ?: return@forEach
+            val hitArtist = obj["artistName"]?.jsonPrimitive?.content.orEmpty()
+            val hitKey = key(hitArtist)
+            val artistMatches = hitKey == targetKey ||
+                (targetKey.length >= 4 && (hitKey.contains(targetKey) || targetKey.contains(hitKey)))
+            if (!artistMatches) return@forEach
+
+            obj["primaryGenreName"]?.jsonPrimitive?.content?.let { raw ->
+                canonical(raw)?.let { canon ->
+                    genreCounts[canon] = (genreCounts[canon] ?: 0) + 1
+                }
+            }
+            obj["releaseDate"]?.jsonPrimitive?.content?.take(4)?.toIntOrNull()?.let { yr ->
+                if (yr in MIN_ERA_YEAR..currentYear) years += yr
+            }
+        }
+        val genres = genreCounts.entries
+            .sortedByDescending { it.value }
+            .map { it.key }
+            .take(MAX_GENRES_PER_ARTIST)
+        val medianYear = if (years.isEmpty()) null else years.sorted()[years.size / 2]
+        return genres to medianYear
+    }
+
+    /**
+     * Infers canonical genres synchronously from artist/track/album cues so "Your sound
+     * this year" never stays blank even offline or before background lookups land.
+     */
+    internal fun inferLocalGenres(
+        artist: String,
+        songHints: List<String> = emptyList(),
+        albumHints: List<String> = emptyList(),
+    ): List<String> {
+        val combined = buildString {
+            append(artist)
+            songHints.forEach { append(' ').append(it) }
+            albumHints.forEach { append(' ').append(it) }
+        }
+        val norm = combined.lowercase(Locale.ROOT)
+        val found = LinkedHashSet<String>()
+
+        if (INDIC_SCRIPT.containsMatchIn(combined) || DESI_MARKERS.any { it in norm }) {
+            found += if ("punjabi" in norm || "bhangra" in norm || "aujla" in norm || "diljit" in norm || "sidhu" in norm) {
+                "Punjabi"
+            } else {
+                "Desi"
+            }
+        }
+        if (HANGUL_SCRIPT.containsMatchIn(combined)) found += "K-Pop"
+        if (KANA_SCRIPT.containsMatchIn(combined)) found += "J-Pop"
+
+        LOCAL_RULES.forEach { (genre, markers) ->
+            if (found.size < MAX_GENRES_PER_ARTIST && markers.any { marker -> markerMatches(norm, marker) }) {
+                found += genre
+            }
+        }
+        return found.take(MAX_GENRES_PER_ARTIST)
+    }
+
+    private fun markerMatches(haystack: String, marker: String): Boolean {
+        val idx = haystack.indexOf(marker)
+        if (idx < 0) return false
+        val beforeOk = idx == 0 || !haystack[idx - 1].isLetterOrDigit()
+        val end = idx + marker.length
+        val afterOk = end >= haystack.length || !haystack[end].isLetterOrDigit()
+        return beforeOk && afterOk
     }
 
     /**
@@ -315,6 +464,7 @@ object ArtistFacts {
         val image: String? = null,
         val browseId: String? = null,
         val cardAt: Long = 0L,
+        val eraYear: Int? = null,
     )
 
     private const val TAG = "NikAmpArtists"
@@ -326,6 +476,72 @@ object ArtistFacts {
     private const val REQUEST_SPACING_MS = 1_500L
     private const val SAVE_INTERVAL_MS = 5_000L
     private const val RETRY_DAYS = 14L
+    private const val WARM_ARTISTS_LIMIT = 8
+    private const val WARM_TIMEOUT_MS = 1_800L
+    private const val MIN_ERA_YEAR = 1940
+
+    private val INDIC_SCRIPT = Regex("""[\u0900-\u0D7F]""")
+    private val HANGUL_SCRIPT = Regex("""[\uAC00-\uD7AF\u1100-\u11FF]""")
+    private val KANA_SCRIPT = Regex("""[\u3040-\u30FF]""")
+
+    private val DESI_MARKERS = listOf(
+        "arijit", "pritam", "a.r. rahman", "ar rahman", "shreya ghoshal", "sonu nigam",
+        "diljit", "ap dhillon", "karan aujla", "sidhu moose wala", "badshah", "honey singh",
+        "raftaar", "kr\$na", "krsna", "divine", "anuv jain", "prateek kuhad", "ritviz",
+        "nucleya", "atif aslam", "rahat fateh", "nusrat fateh", "jubin nautiyal",
+        "darshan raval", "mohit chauhan", "mithoon", "vishal-shekhar", "tanishk bagchi",
+        "b praak", "guru randhawa", "harrdy sandhu", "neha kakkar", "sunidhi chauhan",
+        "lata mangeshkar", "kishore kumar", "mohammed rafi", "asha bhosle", "udit narayan",
+        "alka yagnik", "kumar sanu", "seedhe maut", "talha anjum", "young stunners",
+        "coke studio", "bollywood", "punjabi", "bhangra", "desi", "hindi", "ghazal", "qawwali",
+    )
+
+    private val LOCAL_RULES: List<Pair<String, List<String>>> = listOf(
+        "Electronic" to listOf(
+            "daft punk", "deadmau5", "skrillex", "calvin harris", "david guetta", "martin garrix",
+            "tiesto", "avicii", "kygo", "zedd", "marshmello", "alan walker", "kshmr", "fred again",
+            "flume", "odesza", "porter robinson", "madeon", "illenium", "disclosure", "kaytranada",
+            "aphex twin", "bicep", "peggy gou", "diplo", "major lazer", "chainsmokers", "electronic",
+            "house", "techno", "trance", "dubstep", "dnb", "edm", "synthwave", "remix",
+        ),
+        "Jazz" to listOf(
+            "miles davis", "john coltrane", "chet baker", "bill evans", "ella fitzgerald",
+            "louis armstrong", "nina simone", "duke ellington", "herbie hancock", "kamasi washington",
+            "robert glasper", "badbadnotgood", "laufey", "norah jones", "frank sinatra",
+            "nat king cole", "jazz", "bossa nova", "bebop", "saxophone", "blue note", "swing",
+        ),
+        "Lo-Fi" to listOf(
+            "lofi", "lo-fi", "chillhop", "nujabes", "j dilla", "study beats",
+        ),
+        "Hip-Hop" to listOf(
+            "kendrick lamar", "drake", "kanye west", "travis scott", "j. cole", "eminem",
+            "future", "metro boomin", "playboi carti", "21 savage", "tyler, the creator",
+            "post malone", "juice wrld", "xxxtentacion", "lil uzi vert", "nicki minaj",
+            "hanumankind", "hip hop", "hip-hop", "rap", "freestyle", "trap", "drill",
+        ),
+        "R&B" to listOf(
+            "frank ocean", "sza", "the weeknd", "brent faiyaz", "daniel caesar", "giveon",
+            "khalid", "usher", "beyonce", "alicia keys", "h.e.r.", "r&b", "rnb", "soul",
+        ),
+        "Rock" to listOf(
+            "queen", "the beatles", "pink floyd", "nirvana", "radiohead", "linkin park",
+            "imagine dragons", "ac/dc", "metallica", "green day", "oasis", "foo fighters",
+            "red hot chili peppers", "rock", "metal", "grunge", "punk",
+        ),
+        "Indie" to listOf(
+            "arctic monkeys", "tame impala", "the neighbourhood", "chase atlantic", "cigarettes after sex",
+            "clairo", "mac demarco", "joji", "phoebe bridgers", "mitski", "indie", "shoegaze",
+        ),
+        "Pop" to listOf(
+            "taylor swift", "billie eilish", "dua lipa", "ariana grande", "olivia rodrigo",
+            "sabrina carpenter", "ed sheeran", "justin bieber", "bruno mars", "coldplay",
+            "charli xcx", "chappell roan", "harry styles", "lana del rey", "pop",
+        ),
+        "Classical" to listOf(
+            "ludovico einaudi", "max richter", "hans zimmer", "mozart", "beethoven", "chopin",
+            "debussy", "yiruma", "classical", "symphony", "concerto", "sonata", "orchestra",
+        ),
+    )
 
     /**
      * Genres whose display name isn't just their words capitalised.
@@ -416,7 +632,17 @@ object ArtistFacts {
         "female vocalists" to "pop",
         "hindi pop" to "bollywood",
         "indian" to "desi",
+        "indian pop" to "bollywood",
+        "regional indian" to "desi",
+        "tamil" to "desi",
+        "telugu" to "desi",
+        "punjabi pop" to "punjabi",
         "filmi" to "bollywood",
+        "hip hop rap" to "hip hop",
+        "hiphoprap" to "hip hop",
+        "randbsoul" to "randb",
+        "r and b soul" to "randb",
+        "alternative" to "indie",
         "afro beats" to "afrobeats",
         "afropop" to "afrobeats",
         "amapiano" to "afrobeats",

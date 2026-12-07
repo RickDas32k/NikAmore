@@ -26,6 +26,7 @@ import com.music.nikamp.data.lyrics.LyricLine
 import com.music.nikamp.data.lyrics.LyricsRepository
 import com.music.nikamp.data.lyrics.LyricsSource
 import com.music.nikamp.data.settings.AppSettings
+import com.music.nikamp.data.stats.AccountReplay
 import com.music.nikamp.ui.navigation.AppNavigator
 import com.music.nikamp.data.innertube.Innertube
 import com.music.nikamp.data.innertube.PlaybackTracker
@@ -1452,7 +1453,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             // drop(1): the current value is just the count so far, not a play.
-            PlaybackTracker.registeredPlays.drop(1).collect { homeStale = true }
+            PlaybackTracker.registeredPlays.drop(1).collect {
+                homeStale = true
+                AccountReplay.invalidate()
+            }
         }
         viewModelScope.launch {
             BoundedContextRequests.snapshot.collect { snapshot ->
@@ -3442,6 +3446,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearListenerState(restoreCached: Boolean = false) {
+        AccountReplay.clear()
         _account.value = null
         likedSyncJob?.cancel()
         LikeState.clear()
@@ -3473,6 +3478,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun reloadForAccount() {
         viewModelScope.launch {
             Innertube.ensureSessionScope()
+            launch { AccountReplay.refreshIfNeeded(force = true) }
             loadHome()
             loadLibrary()
             loadAccount()

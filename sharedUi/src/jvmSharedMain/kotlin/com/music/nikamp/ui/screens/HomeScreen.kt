@@ -147,6 +147,7 @@ fun HomeScreen(
     leadHero: Boolean = true,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
+    replayYear: ReplayYearBadge? = null,
 ) {
     val recentsViewType by AppUi.host.homeRecentsViewType.collectAsStateWithLifecycle()
     var selectedFilter by remember { mutableStateOf("All") }
@@ -194,6 +195,7 @@ fun HomeScreen(
                             greeting = getSpotifyGreeting(),
                             selectedFilter = selectedFilter,
                             onSelectFilter = { selectedFilter = it },
+                            replayYear = replayYear,
                         )
                     }
                 }
@@ -267,6 +269,7 @@ private fun SpotifyHomeHeader(
     selectedFilter: String,
     onSelectFilter: (String) -> Unit,
     modifier: Modifier = Modifier,
+    replayYear: ReplayYearBadge? = null,
 ) {
     Column(
         modifier = modifier
@@ -286,7 +289,12 @@ private fun SpotifyHomeHeader(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (replayYear != null) {
+                Spacer(Modifier.width(12.dp))
+                ReplayYearButton(badge = replayYear, height = 32.dp)
+            }
         }
 
         // Spotify Filter Chips

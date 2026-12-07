@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +66,7 @@ import com.music.nikamp.ui.components.PAGE_GUTTER
 import com.music.nikamp.ui.icons.NikAmpIcons
 import com.music.nikamp.ui.player.MeshGradientBackground
 import com.music.nikamp.ui.player.rememberArtworkColors
-import com.music.nikamp.ui.theme.AccentRed
+import com.music.nikamp.ui.replay.year.ReplayYear
 
 /** Whether the Replay page is being shown in dark mode (vs light). */
 @Composable
@@ -111,6 +112,8 @@ fun ReplayScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     landingPage: ReplayStoryPage = ReplayStoryPage.INTRO,
+    replayYear: ReplayYear? = null,
+    onOpenYearStory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val summary = state.summary
@@ -192,6 +195,18 @@ fun ReplayScreen(
                             onCardClick = onOpenStory,
                         )
                     }
+                    if (replayYear != null) {
+                        item("open-year") {
+                            val shortYear = (replayYear.year % 100).toString().padStart(2, '0')
+                            ReplayActionRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                label = stringResource(R.string.replay_year_play_cta, shortYear),
+                                dark = dark,
+                                onClick = onOpenYearStory,
+                                accentTint = REPLAY_PINEAPPLE_PURPLE,
+                            )
+                        }
+                    }
                     item("open") {
                         ReplayActionRow(NikAmpIcons.Play, stringResource(R.string.play_your_replay), dark) {
                             onOpenStory(ReplayStoryPage.INTRO)
@@ -249,10 +264,10 @@ fun ReplayScreen(
                     item("habits") { Habits(summary, dark) }
                     item("share") {
                         ReplayActionRow(
-                            Icons.Rounded.IosShare,
-                            stringResource(R.string.share_my_replay),
-                            dark,
-                            onShare,
+                            icon = Icons.Rounded.IosShare,
+                            label = stringResource(R.string.share_my_replay),
+                            dark = dark,
+                            onClick = onShare,
                         )
                     }
                 }
@@ -404,14 +419,22 @@ private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int
  * it was the loudest thing there and read like one.
  */
 @Composable
-private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onClick: () -> Unit) {
+private fun ReplayActionRow(
+    icon: ImageVector,
+    label: String,
+    dark: Boolean,
+    accentTint: Color? = null,
+    onClick: () -> Unit,
+) {
     val textColor = if (dark) Color.White else Color.Black
+    val pillColor = accentTint?.copy(alpha = if (dark) 0.24f else 0.14f) ?: textColor.copy(alpha = 0.12f)
+    val contentColor = if (accentTint != null && !dark) accentTint else textColor
     Row(
         Modifier
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
+            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 10.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.12f))
+            .background(pillColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -419,20 +442,21 @@ private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onC
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = textColor,
+            tint = accentTint ?: contentColor,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
-            color = textColor,
+            fontWeight = if (accentTint != null) FontWeight.Bold else FontWeight.Normal,
+            color = contentColor,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = NikAmpIcons.ChevronRight,
             contentDescription = null,
-            tint = textColor.copy(alpha = 0.5f),
+            tint = contentColor.copy(alpha = 0.55f),
             modifier = Modifier.size(16.dp),
         )
     }
@@ -485,7 +509,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
             .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RankBadge(row.rank, AccentRed)
+        RankBadge(row.rank, REPLAY_PINEAPPLE_PURPLE)
         if (row.artworkUrl != null) {
             AsyncImage(
                 model = row.artworkUrl.artworkAt(ROW_ART_PX),
@@ -646,4 +670,5 @@ private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
  * whose second half nobody has an opinion about — a top five is a result, and a
  * top ten is a list.
  */
+private val REPLAY_PINEAPPLE_PURPLE = Color(0xFFA855F7)
 private const val CHART_LENGTH = 5

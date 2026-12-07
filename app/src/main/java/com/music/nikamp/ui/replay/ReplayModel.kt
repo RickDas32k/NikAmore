@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.music.nikamp.data.stats.AccountReplay
 import com.music.nikamp.data.stats.ArtistFacts
 import com.music.nikamp.data.stats.ListeningStats
 import com.music.nikamp.data.stats.ReplayPeriod
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -50,54 +52,61 @@ class ReplayState(
 )
 
 /**
- * @param active whether the Replay is open in any of its three forms — the
- *   page, the stories, the share sheet. The state is hoisted to the app so all
- *   three read one set of numbers, and this is what stops that hoisting from
- *   costing a file merge on every cold start for a page most launches never
- *   open. It also means reopening Replay re-reads: whatever has been played
- *   since is on it.
+ * @param active whether the Replay is open in any of its forms — the
+ *   page, the stories, the share sheet, or the Library cards.
+ * @param pageOpen whether the Replay page is open (on the stack, or showing
+ *   its stories or share sheet). Only there can a tab other than Lifetime be
+ *   picked: everywhere else, the Library cards above all, the period is
+ *   Lifetime, and the page opens on Lifetime again each time.
  */
 @Composable
-fun rememberReplayState(active: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
-    var period by rememberSaveable { mutableStateOf(ReplayPeriod.THIS_YEAR) }
+fun rememberReplayState(
+    active: Boolean,
+    pageOpen: Boolean,
+    signedIn: Boolean,
+): Pair<ReplayState, (ReplayPeriod) -> Unit> {
+    var picked by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
+    LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.ALL_TIME }
+    val period = if (pageOpen) picked else ReplayPeriod.ALL_TIME
     var summary by remember { mutableStateOf<ReplaySummary?>(null) }
     var loading by remember { mutableStateOf(true) }
     var memberSince by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(active) {
+    suspend fun loadSummary(): ReplaySummary =
+        if (signedIn) AccountReplay.summary(period) else ListeningStats.summary(period)
+
+    LaunchedEffect(active, signedIn, summary?.since) {
         if (!active) return@LaunchedEffect
-        // A directory listing, so off the composition's thread.
-        memberSince = withContext(Dispatchers.IO) {
-            ListeningStats.months().firstOrNull()?.let {
+        val localFirst = withContext(Dispatchers.IO) { ListeningStats.months().firstOrNull() }
+        val formattedLocal = localFirst?.let {
+            "%02d/%02d".format(Locale.ROOT, it.monthValue, it.year % 100)
+        }
+        val formattedAccount = summary?.since?.let { raw ->
+            runCatching { java.time.YearMonth.parse(raw) }.getOrNull()?.let {
                 "%02d/%02d".format(Locale.ROOT, it.monthValue, it.year % 100)
             }
         }
+        memberSince = if (signedIn) (formattedAccount ?: formattedLocal) else formattedLocal
     }
-    LaunchedEffect(period, active) {
+    LaunchedEffect(period, active, signedIn) {
         if (!active) return@LaunchedEffect
-        // Only the first read shows a spinner. Switching period must not blank
-        // the charts for the beat it takes to merge the files — that reads as
-        // the page breaking rather than as it answering a different question.
         loading = summary == null
-        summary = ListeningStats.summary(period)
+        summary = loadSummary()
         loading = false
 
-        // Artist pictures and pages arrive after the page has been built — see
-        // [ArtistFacts.revision] — so the charts are rebuilt when they do.
-        //
-        // Collected inside the effect rather than as composed state on purpose:
-        // this function is called from the app's root, so a revision held as
-        // state would recompose the whole tree every time a lookup landed, even
-        // with the Replay closed. `collectLatest` gives the debounce for free —
-        // a burst of lookups cancels each pending delay and only the last one
-        // gets as far as a rebuild.
+        launch {
+            AccountReplay.revision.drop(1).collectLatest {
+                if (signedIn) summary = AccountReplay.summary(period)
+            }
+        }
         ArtistFacts.revision.drop(1).collectLatest {
             delay(SETTLE_MILLIS)
-            summary = ListeningStats.summary(period)
+            summary = loadSummary()
         }
     }
-    return ReplayState(period, summary, loading, memberSince) to
-        { next: ReplayPeriod -> period = next }
+    val shown = summary?.takeIf { pageOpen || it.period == period }
+    return ReplayState(period, shown, loading || (summary != null && shown == null), memberSince) to
+        { next: ReplayPeriod -> picked = next }
 }
 
 /** How long a burst of artist lookups is allowed to settle before a rebuild. */

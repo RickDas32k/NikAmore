@@ -13,6 +13,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -78,7 +79,6 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Upgrade
-import com.music.nikamp.data.listentogether.ServerConnectionState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -133,9 +133,6 @@ import com.music.nikamp.auth.WebSessionMode
 import com.music.nikamp.auth.YtMusicLoginScreen
 import com.music.nikamp.data.AppUpdateChecker
 import com.music.nikamp.data.LocalMediaRepository
-import com.music.nikamp.data.listentogether.JamInviteLink
-import com.music.nikamp.data.listentogether.ListenTogether
-import com.music.nikamp.data.listentogether.partyQueueIndexOf
 import com.music.nikamp.data.NerdStats
 import com.music.nikamp.data.TrackLog
 import com.music.nikamp.data.innertube.InnertubeParser
@@ -175,9 +172,8 @@ import com.music.nikamp.ui.screens.libraryDeviceItems
 import com.music.nikamp.ui.screens.SPOTIFY_BROWSE_ID
 import com.music.nikamp.ui.screens.libraryLinks
 import com.music.nikamp.ui.screens.CACHE_FOLDER_BROWSE_ID
-import com.music.nikamp.ui.screens.ListenTogetherScreen
-import com.music.nikamp.ui.screens.PartyServerEditor
 import com.music.nikamp.ui.screens.SignatureApiEditor
+import com.music.nikamp.ui.screens.SettingsChoicePage
 import com.music.nikamp.ui.screens.SettingsScreen
 import com.music.nikamp.ui.screens.SourceEditorAlert
 import com.music.nikamp.ui.screens.SourcesScreen
@@ -197,7 +193,6 @@ import com.music.nikamp.playback.QueueShuffle
 import com.music.nikamp.playback.QueueSource
 import com.music.nikamp.playback.cast.CastController
 import com.music.nikamp.data.model.QueueTier
-import com.music.nikamp.playback.autoplayEnabledFor
 import com.music.nikamp.playback.autoplaySectionStart
 import com.music.nikamp.playback.beginRadioQueue
 import com.music.nikamp.playback.commitRadioQueue
@@ -328,6 +323,11 @@ import com.music.nikamp.ui.replay.ReplayShareSheet
 import com.music.nikamp.ui.replay.ReplayStories
 import com.music.nikamp.ui.replay.ReplayStoryPage
 import com.music.nikamp.ui.replay.rememberReplayState
+import com.music.nikamp.ui.replay.year.RecapLandingScreen
+import com.music.nikamp.ui.replay.year.ReplayYear
+import com.music.nikamp.ui.replay.year.ReplayYearHost
+import com.music.nikamp.ui.replay.year.rememberReplayYear
+import com.music.nikamp.ui.screens.ReplayYearBadge
 import com.music.nikamp.ui.theme.NikAmpTheme
 import com.music.nikamp.ui.theme.rememberArtworkPalette
 import com.music.nikamp.data.canvas.AppleArtistArtRepository
@@ -335,6 +335,7 @@ import com.music.nikamp.data.canvas.keyColors
 import com.music.nikamp.ui.theme.SystemBarIcons
 import com.music.nikamp.ui.utils.guardSheetFromContentTouches
 import com.music.nikamp.ui.utils.rememberIosOverscrollFactory
+import com.music.nikamp.ui.performance.preferredPerformanceDisplayModeId
 import com.music.nikamp.ui.performance.resolvePerformanceRefreshRate
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -342,6 +343,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.util.Locale
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
@@ -361,13 +363,16 @@ internal fun shouldSkipAfterDislike(
 
 
 class MainActivity : AppCompatActivity() {
+    private var lastComposeView: View? = null
+    private var lastHighPerformance: Boolean = true
+    private var lastPerformanceRefreshRate: Int = 120
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time NikAmpApp first reads it.
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
@@ -377,8 +382,20 @@ class MainActivity : AppCompatActivity() {
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
-            LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
+            lastComposeView = composeView
+            lastHighPerformance = highPerformance
+            lastPerformanceRefreshRate = performanceRefreshRate
+            DisposableEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
+                val listener = object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {
+                        applyPerformanceMode(highPerformance, performanceRefreshRate, v)
+                    }
+
+                    override fun onViewDetachedFromWindow(v: View) = Unit
+                }
+                composeView.addOnAttachStateChangeListener(listener)
+                onDispose { composeView.removeOnAttachStateChangeListener(listener) }
             }
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -432,15 +449,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        lastComposeView?.let { applyPerformanceMode(lastHighPerformance, lastPerformanceRefreshRate, it) }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            lastComposeView?.let { applyPerformanceMode(lastHighPerformance, lastPerformanceRefreshRate, it) }
+        }
+    }
+
+    private fun currentDisplayCompat(composeView: View): Display? {
+        composeView.display?.let { return it }
+        window.decorView.display?.let { return it }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+    }
+
     /**
-     * Requests a window refresh rate without forcing a display mode or
-     * resolution. Android may still lower it for temperature, battery state or
-     * hardware limits, which is why Settings describes this as a preference.
+     * Requests the highest / preferred window refresh rate (120Hz when supported)
+     * matching the active physical resolution without forcing a resolution change.
      */
     private fun applyPerformanceMode(enabled: Boolean, refreshRate: Int, composeView: View) {
-        val supportedRefreshRate = composeView.display.resolvePerformanceRefreshRate(refreshRate)
+        val activeDisplay = currentDisplayCompat(composeView)
+        val supportedRefreshRate = activeDisplay.resolvePerformanceRefreshRate(refreshRate)
+        val preferredModeId = if (enabled) activeDisplay.preferredPerformanceDisplayModeId(supportedRefreshRate) else 0
         window.attributes = window.attributes.apply {
             preferredRefreshRate = if (enabled) supportedRefreshRate.toFloat() else 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                preferredDisplayModeId = preferredModeId
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)
@@ -463,7 +507,6 @@ class MainActivity : AppCompatActivity() {
         // one that just arrived and not the one the task was started with.
         setIntent(intent)
         PlayerDeepLink.consume(intent)
-        JamInviteLink.consume(intent)
         MusicLink.consume(intent)
     }
 }
@@ -569,6 +612,9 @@ private fun NikAmpApp(
     // category cards ask it to start at their matching ranked section.
     var replayLandingPage by rememberSaveable { mutableStateOf(ReplayStoryPage.INTRO) }
     var replayStory by rememberSaveable { mutableStateOf<ReplayStoryPage?>(null) }
+    var yearStoryOpen by rememberSaveable { mutableStateOf(false) }
+    var recapLandingOpen by rememberSaveable { mutableStateOf(false) }
+    var recapAutoPromptedThisLaunch by rememberSaveable { mutableStateOf(false) }
     var showReplayShare by rememberSaveable { mutableStateOf(false) }
     /** Which story card the share sheet is for, or null for the whole Replay. */
     var replaySharePage by rememberSaveable { mutableStateOf<ReplayStoryPage?>(null) }
@@ -581,7 +627,6 @@ private fun NikAmpApp(
     // and the mini player, like every other alert in the app.
     var editingSource by remember { mutableStateOf<SourceConfig?>(null) }
     var confirmJioSaavn by remember { mutableStateOf(false) }
-    var editingPartyServer by remember { mutableStateOf(false) }
     var editingSignatureApi by remember { mutableStateOf(false) }
     var detailActiveShelf by remember { mutableStateOf<HomeShelf?>(null) }
     var librarySortMenuOpen by remember { mutableStateOf(false) }
@@ -668,15 +713,7 @@ private fun NikAmpApp(
         browseActions = target
     }
     val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
-    val partyState by ListenTogether.state.collectAsStateWithLifecycle()
-    // The same answer the playback service acts on, rather than a second one
-    // derived here — see [autoplayEnabledFor]. Drawing the local preference in
-    // a party made the toggle lie in both directions: a listener whose own
-    // switch was on sat under "AutoPlay on" in a party that had it off, got no
-    // suggestions, and pressing the button appeared to do nothing, because it
-    // turned the party's setting on while the label already said so.
-    val autoplayEnabled = autoplayEnabledFor(partyState, autoplay)
-    val partyServerStatus by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
+    val autoplayEnabled = autoplay
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
     // Set each time the search tab is tapped, which SearchScreen uses as a
     // signal to focus the input field.
@@ -723,7 +760,7 @@ private fun NikAmpApp(
     }
 
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !yearStoryOpen && !recapLandingOpen && !onboardingVisible,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -762,29 +799,6 @@ private fun NikAmpApp(
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-    val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
-    var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
-    var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
-
-    // An invite is navigation and an action: reveal the Jam settings page now,
-    // then let that page join once an account is available. Keeping the code
-    // here lets a sign-in round trip return to the invite it started from.
-    LaunchedEffect(incomingJamInvite) {
-        val invite = incomingJamInvite ?: return@LaunchedEffect
-        activeJamInviteCode = invite.code
-        activeJamInviteServer = invite.serverUrl
-        dismissPlayer()
-        replayStory = null
-        showReplayShare = false
-        webSession = null
-        navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-        JamInviteLink.handled()
-    }
-    LaunchedEffect(signedIn, activeJamInviteCode) {
-        if (signedIn && activeJamInviteCode != null) {
-            navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-        }
-    }
     val account by viewModel.account.collectAsStateWithLifecycle()
     val selectedChannelName by viewModel.selectedChannelName.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
@@ -925,17 +939,6 @@ private fun NikAmpApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
-    // A resume in a party is performed on the instant the server schedules, not
-    // when it was pressed, and nothing about the player moves in between — so
-    // the transport spends that round trip drawn as though the tap never landed.
-    // Folded into the buffering flag every play button already answers to, since
-    // to a listener the two are the same fact: it is coming, wait.
-    val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    val playPauseBusy = player.isLoading || awaitingPartyStart
-    // Listening in a party whose host has taken the controls. Read once here
-    // and handed to every surface, so the player, the mini player and the glass
-    // bar can never disagree about whether this device may drive the music.
-    val controlsLocked = partyState.controlsLocked
     var queueNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
     var queueNoticeId by remember { mutableIntStateOf(0) }
     val showQueueNotice: (String) -> Unit = { message ->
@@ -947,47 +950,11 @@ private fun NikAmpApp(
         delay(3_000)
         if (queueNotice?.id == shown.id) queueNotice = null
     }
-    // Why a control did nothing, on the same strip above the mini player that
-    // already answers "added to queue". Reached from every surface that had a
-    // control taken away — see [ListenTogether.State.controlsLocked].
-    val hostOnlyMessage = stringResource(R.string.listen_together_host_only_notice)
-    val showHostOnlyNotice: () -> Unit = { showQueueNotice(hostOnlyMessage) }
 
-    /**
-     * Whether the host has taken the music, and say so if they have.
-     *
-     * Every way the app starts or reorders playback funnels through one of the
-     * lambdas below, and each asks this first. Checked here rather than left to
-     * the player: the service refuses these actions anyway, but by then the tap
-     * has already been half-applied — a queue swapped with nothing to play it,
-     * or a resume of whatever the party was on — which is what a listener saw
-     * as the music flickering on and off.
-     */
-    val refusedByHost: () -> Boolean = {
-        val locked = ListenTogether.state.value.controlsLocked
-        if (locked) showHostOnlyNotice()
-        locked
-    }
-
-    /**
-     * The one play/pause every surface presses.
-     *
-     * In a locked party this still works — it stops and starts *this* device
-     * without touching the party, which is the whole of what a listener is
-     * left with. The exception is a party that is itself paused: there is
-     * nothing to join and nothing to hold out of, so the tap says why instead
-     * of starting a second of audio that [PartySync] then has to stop.
-     */
+    /** The one play/pause every surface presses. */
     val togglePlayPause: () -> Unit = {
         controller?.let { c ->
-            val party = ListenTogether.state.value
-            if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
-                showHostOnlyNotice()
-            } else if (c.isPlaying) {
-                c.pause()
-            } else {
-                c.play()
-            }
+            if (c.isPlaying) c.pause() else c.play()
         }
     }
     val shuffleEnabled by QueueShuffle.enabled.collectAsStateWithLifecycle()
@@ -1345,45 +1312,26 @@ private fun NikAmpApp(
         playRequestGeneration++
         activeRadioSeed = null
         scope.launch {
-            if (refusedByHost()) return@launch
             val c = controller ?: return@launch
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
                 ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
             val currentIndex = c.currentMediaItemIndex
 
-            if (ListenTogether.state.value.inParty) {
-                val selectedSong = songs.getOrNull(index) ?: return@launch
-                val party = ListenTogether.state.value
-                val partyQueue = party.queue.items
-                val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
-                val upcomingPartyTracks = if (partyIndex >= 0) {
-                    partyQueue.drop(partyIndex + 1)
-                } else {
-                    emptyList()
-                }
-                val timeline = QueueCoordinator.buildPartyPlaybackQueue(
-                    tappedSong = selectedSong,
-                    source = source,
-                    upcomingPartyTracks = upcomingPartyTracks,
-                )
-                c.playSongs(timeline, 0)
+            // A Cast session still owns the full queue on the phone so the
+            // receiver can follow its existing queue semantics. The bounded
+            // service path is local-player-only; the service repeats this
+            // guard for commands that race a newly connected receiver.
+            if (boundedContext && !CastController.state.value.casting) {
+                c.playBoundedContext(songs, index, source, continuationToken)
             } else {
-                // A Cast session still owns the full queue on the phone so the
-                // receiver can follow its existing queue semantics. The bounded
-                // service path is local-player-only; the service repeats this
-                // guard for commands that race a newly connected receiver.
-                if (boundedContext && !CastController.state.value.casting) {
-                    c.playBoundedContext(songs, index, source, continuationToken)
-                } else {
-                    val result = QueueCoordinator.buildContextQueue(
-                        currentTimeline = currentTimeline,
-                        currentIndex = currentIndex,
-                        newContextSongs = songs,
-                        selectedIndex = index,
-                        contextSource = source,
-                    )
-                    c.playSongs(result.timeline, result.startIndex)
-                }
+                val result = QueueCoordinator.buildContextQueue(
+                    currentTimeline = currentTimeline,
+                    currentIndex = currentIndex,
+                    newContextSongs = songs,
+                    selectedIndex = index,
+                    contextSource = source,
+                )
+                c.playSongs(result.timeline, result.startIndex)
             }
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
@@ -1432,14 +1380,9 @@ private fun NikAmpApp(
     }
 
     // Check if alternate (video vs audio) version exists in background.
-    // Skipped entirely in a Listen Together party: the track playing there is
-    // shared by everyone in it, and a per-listener version switch would put
-    // each member on their own cut of what is supposed to be one song — see
-    // [ListenTogether] and the matching guard server-side in
-    // [PlaybackService.smoothSwapCurrentTrackVersion].
-    LaunchedEffect(player.song?.videoId, convertedAudioId, convertedVideoId, partyState.inParty) {
+    LaunchedEffect(player.song?.videoId, convertedAudioId, convertedVideoId) {
         val song = player.song
-        if (song == null || partyState.inParty) {
+        if (song == null) {
             hasAlternateVersion = false
             return@LaunchedEffect
         }
@@ -1477,7 +1420,6 @@ private fun NikAmpApp(
         playRequestGeneration++
         activeRadioSeed = null
         scope.launch {
-            if (refusedByHost()) return@launch
             val c = controller ?: return@launch
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
                 ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
@@ -1503,7 +1445,7 @@ private fun NikAmpApp(
      */
     val startRadio: (Song) -> Unit = { song ->
         val originalController = controller
-        if (originalController != null && !refusedByHost()) {
+        if (originalController != null) {
             val request = ++playRequestGeneration
             // Ignore AutoPlay's tail: it may legitimately grow while the
             // request is in flight and does not mean the listener chose a
@@ -1579,17 +1521,9 @@ private fun NikAmpApp(
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
-            if (refusedByHost()) return@launch
             // The end of what the user queued, not the end of the queue: a song
             // asked for by name outranks whatever AutoPlay lined up behind it.
             controller?.let {
-                if (ListenTogether.state.value.inParty) {
-                    val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
-                    if (upcoming >= 25) {
-                        showQueueNotice(context.getString(R.string.party_queue_full, 25))
-                        return@launch
-                    }
-                }
                 val current = it.currentMediaItem?.toSong()
                 val timeline = player.queue.takeIf { q -> q.size == it.mediaItemCount }
                     ?: (0 until it.mediaItemCount).map { idx -> it.getMediaItemAt(idx).toSong() }
@@ -1611,15 +1545,7 @@ private fun NikAmpApp(
     }
     val playNext: (Song) -> Unit = { song ->
         scope.launch {
-            if (refusedByHost()) return@launch
             controller?.let {
-                if (ListenTogether.state.value.inParty) {
-                    val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
-                    if (upcoming >= 25) {
-                        showQueueNotice(context.getString(R.string.party_queue_full, 25))
-                        return@launch
-                    }
-                }
                 val current = it.currentMediaItem?.toSong()
                 val timeline = player.queue.takeIf { q -> q.size == it.mediaItemCount }
                     ?: (0 until it.mediaItemCount).map { idx -> it.getMediaItemAt(idx).toSong() }
@@ -1719,7 +1645,6 @@ private fun NikAmpApp(
     val queueSongs: (List<Song>, Boolean) -> Unit = { songs, next ->
         if (songs.isNotEmpty()) {
             scope.launch {
-                if (refusedByHost()) return@launch
                 val c = controller
                 if (c == null || c.mediaItemCount == 0) {
                     // Nothing to queue behind. "Add to queue" on a silent
@@ -1728,17 +1653,7 @@ private fun NikAmpApp(
                     // never gets round to it.
                     play(songs, 0)
                 } else {
-                    val toAdd = if (ListenTogether.state.value.inParty) {
-                        val upcoming = (c.mediaItemCount - (c.currentMediaItemIndex + 1)).coerceAtLeast(0)
-                        val slotsLeft = (25 - upcoming).coerceAtLeast(0)
-                        if (slotsLeft <= 0) {
-                            showQueueNotice(context.getString(R.string.party_queue_full, 25))
-                            return@launch
-                        }
-                        songs.take(slotsLeft)
-                    } else {
-                        songs
-                    }
+                    val toAdd = songs
                     val timeline = player.queue.takeIf { q -> q.size == c.mediaItemCount }
                         ?: (0 until c.mediaItemCount).map { idx -> c.getMediaItemAt(idx).toSong() }
                     val at = QueueCoordinator.findUserQueueInsertionIndex(
@@ -2269,11 +2184,72 @@ private fun NikAmpApp(
     // picture, so they cannot disagree. Read while any of them is on screen —
     // which includes the Library tab, since the cards live at the top of it.
     // See [rememberReplayState].
-    val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
+    val replayPageOpen = route == AppRoute.Replay || replayStory != null || showReplayShare
+    val replayOpen = replayPageOpen ||
         (selectedTab == TAB_LIBRARY && detail == null && route == null)
-    val (replay, setReplayPeriod) = rememberReplayState(replayOpen)
+    val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen, signedIn)
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
+    }
+    val replayYear = rememberReplayYear(
+        active = (selectedTab == TAB_HOME && route == null && detail == null) ||
+            replayOpen || yearStoryOpen || recapLandingOpen,
+        signedIn = signedIn,
+    )
+    val recapLandingSeenYear by AppSettings.recapLandingSeenYear.collectAsStateWithLifecycle()
+    val recapLandingSeenVersion by AppSettings.recapLandingSeenVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(
+        onboardingVisible,
+        showNowPlaying,
+        selectedTab,
+        route,
+        detail,
+        replayYear,
+        recapLandingSeenYear,
+        recapLandingSeenVersion,
+        recapAutoPromptedThisLaunch,
+    ) {
+        if (!recapAutoPromptedThisLaunch &&
+            !onboardingVisible &&
+            !showNowPlaying &&
+            selectedTab == TAB_HOME &&
+            route == null &&
+            detail == null &&
+            replayYear != null &&
+            ReplayYear.isAutoRecapDate(LocalDate.now()) &&
+            (recapLandingSeenYear < replayYear.year || recapLandingSeenVersion < BuildConfig.VERSION_CODE)
+        ) {
+            recapAutoPromptedThisLaunch = true
+            recapLandingOpen = true
+        }
+    }
+    LaunchedEffect(yearStoryOpen) {
+        if (yearStoryOpen) controller?.pause()
+    }
+    val yearOpenLabel = replayYear?.let { stringResource(R.string.replay_year_open, it.year.toString()) }
+    val replayYearBadge = remember(replayYear, yearOpenLabel) {
+        if (replayYear != null && yearOpenLabel != null) {
+            ReplayYearBadge(
+                year = replayYear.year,
+                artworkUrl = replayYear.data.summary.songs.firstOrNull()?.song?.thumbnailUrl,
+                contentDescription = yearOpenLabel,
+                onOpen = { yearStoryOpen = true },
+            )
+        } else {
+            null
+        }
+    }
+    // Hidden on Home until the Recap landing banner has been shown for this update.
+    val homeReplayYearBadge = remember(replayYearBadge, replayYear, recapLandingSeenYear, recapLandingSeenVersion) {
+        val year = replayYear?.year ?: return@remember null
+        if (ReplayYear.isAutoRecapDate(LocalDate.now()) &&
+            recapLandingSeenYear >= year &&
+            recapLandingSeenVersion >= BuildConfig.VERSION_CODE
+        ) {
+            replayYearBadge
+        } else {
+            null
+        }
     }
 
     // ---- The track in the player ----
@@ -2330,25 +2306,13 @@ private fun NikAmpApp(
                 )
             }
             ?: effectiveSong
-        val playedBy = partyState
-            .takeIf {
-                it.inParty && it.playback.track?.videoId == displayedSong.videoId
-            }
-            ?.playback
-            ?.let { playback ->
-                playback.startedByName?.takeIf(String::isNotBlank)
-                    ?: partyState.members.firstOrNull {
-                        it.memberId == playback.startedBy
-                    }?.displayName?.takeIf(String::isNotBlank)
-            }
         NowPlayingScreen(
             song = displayedSong,
-            playedBy = playedBy,
             accountName = account?.name,
             windowWidth = windowWidth,
             windowHeight = windowHeight,
             isPlaying = player.isPlaying,
-            isLoading = playPauseBusy,
+            isLoading = player.isLoading,
             position = player.position,
             durationMs = player.durationMs,
             audioVersionSwitching = switchingAudioVersion,
@@ -2358,7 +2322,6 @@ private fun NikAmpApp(
             },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
-            onBlockedControl = showHostOnlyNotice,
             onSeekFraction = { fraction ->
                 controller?.let { player ->
                     // Read at the moment of the seek, not from the
@@ -2564,12 +2527,6 @@ private fun NikAmpApp(
             lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
             lyricsOffsetOpen = showLyricsOffset,
             onDismissLyricsOffset = { showLyricsOffset = false },
-            onListenTogether = {
-                // The player is a sheet over the page, so it has to come down
-                // for the page to be read at all.
-                dismissPlayer()
-                navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-            },
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -2619,7 +2576,6 @@ private fun NikAmpApp(
         BackHandler(enabled = showLastfmLogin) { showLastfmLogin = false }
         BackHandler(enabled = discordDialog != null) { discordDialog = null }
         BackHandler(enabled = editingSource != null) { editingSource = null }
-        BackHandler(enabled = editingPartyServer) { editingPartyServer = false }
         BackHandler(enabled = editingSignatureApi) { editingSignatureApi = false }
 
         // On a tablet the page and the player stand side by side rather than
@@ -2783,6 +2739,8 @@ private fun NikAmpApp(
                                 contentPadding = listPadding,
                                 listState = replayListState,
                                 landingPage = replayLandingPage,
+                                replayYear = replayYear,
+                                onOpenYearStory = { yearStoryOpen = true },
                             )
                         } else if (pageRoute == AppRoute.Spotify) {
                             SpotifyLibraryScreen(
@@ -2841,26 +2799,21 @@ private fun NikAmpApp(
                             )
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
-                        } else if (pageRoute == AppRoute.ListenTogether) {
-                            ListenTogetherScreen(
-                                signedIn = signedIn,
-                                inviteCode = activeJamInviteCode,
-                                inviteServer = activeJamInviteServer,
-                                onInviteHandled = {
-                                    activeJamInviteCode = null
-                                    activeJamInviteServer = null
-                                },
-                                onSignIn = {
-                                    navigator.clear()
-                                    launchGoogleSignIn()
-                                },
-                                contentPadding = listPadding,
-                                onEditServer = { editingPartyServer = true },
-                            )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(contentPadding = listPadding)
-                        } else if (pageRoute == AppRoute.Settings) {
+                        } else if (pageRoute is AppRoute.SettingsChoice) {
+                            SettingsChoicePage(
+                                choice = pageRoute.choice,
+                                onChosen = { navigator.pop() },
+                                contentPadding = listPadding,
+                            )
+                        } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
+                            // The main page and every category's page are the
+                            // one screen, each showing its own share of the rows.
                             SettingsScreen(
+                                section = (pageRoute as? AppRoute.SettingsSection)?.category,
+                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
                                 account = account,
@@ -2881,7 +2834,6 @@ private fun NikAmpApp(
                                 onLyricsSources = { showLyricsSources = true },
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
-                                onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                                 onWearOs = { navigator.push(AppRoute.WearOs) },
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
@@ -2967,12 +2919,6 @@ private fun NikAmpApp(
                             // page snapshot; Cast deliberately keeps the old full
                             // queue path.
                             fun playDetailSongs(songs: List<Song>, index: Int) {
-                                // Do not cancel a page's fill-in merely because a
-                                // listener tapped while the host owns playback.
-                                if (ListenTogether.state.value.controlsLocked) {
-                                    refusedByHost()
-                                    return
-                                }
                                 val source = QueueSource(
                                     page.title,
                                     PlaybackSourceType.BROWSE,
@@ -3143,6 +3089,7 @@ private fun NikAmpApp(
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading,
+                                replayYear = homeReplayYearBadge,
                             )
                             TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
@@ -3384,6 +3331,9 @@ private fun NikAmpApp(
                                             replayLandingPage = page
                                             navigator.push(AppRoute.Replay)
                                         },
+                                        replayYear = replayYear,
+                                        replayYearBadge = replayYearBadge,
+                                        onOpenYearStory = { yearStoryOpen = true },
                                     )
                                 },
                                 onSignIn = launchGoogleSignIn,
@@ -3469,10 +3419,11 @@ private fun NikAmpApp(
                         is AppRoute.LibraryShowAll -> route.shelf.title
                         AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
                         AppRoute.Sources -> stringResource(R.string.sources)
-                        AppRoute.ListenTogether -> stringResource(R.string.listen_together)
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
+                        is AppRoute.SettingsSection -> stringResource(route.category.title)
+                        is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.Replay -> stringResource(R.string.replay)
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
@@ -3545,65 +3496,6 @@ private fun NikAmpApp(
                         }
                     } else null,
                     actions = {
-                        // This is intentionally scoped to Listen together: the
-                        // round-trip time is meaningful while coordinating a
-                        // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            ) {
-                                when (val state = partyServerStatus) {
-                                    is ServerConnectionState.CustomFallback -> {
-                                        Icon(
-                                            Icons.Rounded.CloudOff,
-                                            contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.CustomOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.DefaultOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Checking -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_checking),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Offline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_offline_dash),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
                         if (route == null && detail == null && selectedTab == TAB_HOME) {
@@ -3849,7 +3741,7 @@ private fun NikAmpApp(
                         scrollConnection = navBarScroll,
                         song = player.song,
                         isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
+                        isLoading = player.isLoading,
                         onPlayPause = {
                             togglePlayPause()
                         },
@@ -3860,8 +3752,6 @@ private fun NikAmpApp(
                         } else {
                             playerSheetMotion::open
                         },
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                         modifier = Modifier.fillMaxWidth(),
@@ -3885,7 +3775,7 @@ private fun NikAmpApp(
                         MiniPlayer(
                             song = song,
                             isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
+                            isLoading = player.isLoading,
                             hazeState = hazeState,
                             onPlayPause = {
                                 togglePlayPause()
@@ -3897,8 +3787,6 @@ private fun NikAmpApp(
                             } else {
                                 playerSheetMotion::open
                             },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
@@ -4062,6 +3950,29 @@ private fun NikAmpApp(
                 )
             }
         }
+
+        if (recapLandingOpen) {
+            replayYear?.let { year ->
+                RecapLandingScreen(
+                    year = year,
+                    onStartRecap = {
+                        AppSettings.setRecapLandingSeen(year.year, BuildConfig.VERSION_CODE)
+                        recapLandingOpen = false
+                        yearStoryOpen = true
+                    },
+                    onDismiss = {
+                        AppSettings.setRecapLandingSeen(year.year, BuildConfig.VERSION_CODE)
+                        recapLandingOpen = false
+                    },
+                )
+            }
+        }
+
+        ReplayYearHost(
+            year = replayYear,
+            open = yearStoryOpen,
+            onClose = { yearStoryOpen = false },
+        )
 
         // ---- Share the Replay ----
         if (showReplayShare) {
@@ -4801,10 +4712,6 @@ private fun NikAmpApp(
         ) {
             OnboardingScreen(
                 signedIn = signedIn,
-                initialName = remember {
-                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
-                },
-                onNameChosen = ListenTogether::setNickname,
                 onSignIn = launchGoogleSignIn,
                 onFinish = AppSettings::setOnboardingComplete,
             )
@@ -4925,7 +4832,7 @@ private fun NikAmpApp(
         }
 
         // ---- Update available (once per launch; held until the welcome is done) ----
-        if (showUpdateDialog && onboardingComplete) {
+        if (showUpdateDialog && onboardingComplete && !recapLandingOpen) {
             updateNotice?.let { update ->
                 UpdateAvailableDialog(
                     version = update.version,
@@ -5325,16 +5232,6 @@ private fun NikAmpApp(
                 which = which,
                 hazeState = hazeState,
                 onDismiss = { discordDialog = null },
-            )
-        }
-
-        // At the root with the source editor, and for the same two reasons: it
-        // is a haze card that has to sample the backdrop it is *not* inside,
-        // and a full-window scrim that has to be full-window.
-        if (editingPartyServer) {
-            PartyServerEditor(
-                hazeState = hazeState,
-                onDismiss = { editingPartyServer = false },
             )
         }
 

@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.music.nikamp.data.stats.ReplaySummary
+import com.music.nikamp.ui.replay.year.REPLAY_SHARE_CAPTION
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -189,7 +191,10 @@ fun ReplayShareSheet(
                 scope.launch {
                     val uri = cacheForSharing(context, image) ?: return@launch
                     context.startActivity(
-                        Intent.createChooser(sendIntent(uri), context.getString(R.string.share_your_replay)),
+                        Intent.createChooser(
+                            sendIntent(uri, caption = REPLAY_SHARE_CAPTION),
+                            context.getString(R.string.share_your_replay),
+                        ),
                     )
                     onDismiss()
                 }
@@ -212,21 +217,40 @@ internal fun ShareAction(
     saved: Boolean = false,
     /** What it says once [saved]; falls back to [label] when null. */
     savedLabel: String? = null,
+    /**
+     * A non-accent button's fill in place of the theme's, with white on it —
+     * for a sheet drawn on the player's dark frost rather than on the theme.
+     */
+    plainFill: Color? = null,
+    /**
+     * Working on it — a video being made and written out: a spinner and
+     * [busyLabel] in place of the icon and label, until [saved] or back.
+     */
+    busy: Boolean = false,
+    busyLabel: String? = null,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val background = when {
         accent -> MaterialTheme.colorScheme.primary
+        plainFill != null -> plainFill
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val foreground = when {
         accent -> MaterialTheme.colorScheme.onPrimary
+        plainFill != null -> Color.White
         else -> MaterialTheme.colorScheme.onSurface
     }
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(background.copy(alpha = if (enabled) 1f else 0.4f))
+            .background(
+                if (plainFill != null && !accent) {
+                    background.copy(alpha = background.alpha * if (enabled) 1f else 0.4f)
+                } else {
+                    background.copy(alpha = if (enabled) 1f else 0.4f)
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick)
             // The sides carried nothing but the label's own advance, so the
             // words sat against the pill's edges; the vertical rhythm is the
@@ -238,20 +262,37 @@ internal fun ShareAction(
         // The icon and the word crossfade rather than swap on a frame, so the
         // change reads as the button settling into its new state instead of
         // flickering between two unrelated ones.
-        Crossfade(targetState = saved, label = "shareAction") { isSaved ->
+        val state = when {
+            busy -> ActionState.BUSY
+            saved -> ActionState.SAVED
+            else -> ActionState.IDLE
+        }
+        Crossfade(targetState = state, label = "shareAction") { now ->
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (isSaved) Icons.Rounded.Check else icon,
-                    contentDescription = null,
-                    tint = foreground,
-                    modifier = Modifier.size(19.dp),
-                )
+                if (now == ActionState.BUSY) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(17.dp),
+                        strokeWidth = 2.dp,
+                        color = foreground,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (now == ActionState.SAVED) Icons.Rounded.Check else icon,
+                        contentDescription = null,
+                        tint = foreground,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = if (isSaved) (savedLabel ?: label) else label,
+                    text = when (now) {
+                        ActionState.BUSY -> busyLabel ?: label
+                        ActionState.SAVED -> savedLabel ?: label
+                        ActionState.IDLE -> label
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.W700,
                     color = foreground,
@@ -263,9 +304,12 @@ internal fun ShareAction(
     }
 }
 
-internal fun sendIntent(uri: Uri) = Intent(Intent.ACTION_SEND)
+private enum class ActionState { IDLE, BUSY, SAVED }
+
+internal fun sendIntent(uri: Uri, caption: String? = null) = Intent(Intent.ACTION_SEND)
     .setType(MIME)
     .putExtra(Intent.EXTRA_STREAM, uri)
+    .apply { if (!caption.isNullOrBlank()) putExtra(Intent.EXTRA_TEXT, caption) }
     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
 /**
@@ -317,7 +361,7 @@ internal suspend fun saveToGallery(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(
                     MediaStore.Images.Media.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_PICTURES}/NikAmp",
+                    "${Environment.DIRECTORY_PICTURES}/PineApple Music",
                 )
             }
         }

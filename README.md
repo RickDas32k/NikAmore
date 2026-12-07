@@ -10,7 +10,6 @@ An aesthetic and highly functional Android music player client.
 - **Audio Equalizer & Pipeline**: Fine-tune your audio experience with dynamic and manual equalizers.
 - **Discord Rich Presence**: Share what you're listening to on Discord.
 - **Scrobbling**: Log your listening history to Last.fm and ListenBrainz.
-- **Listen Together**: Sync music playback with friends in real-time.
 - **Adaptive UI**: Dynamic colors and material design layouts for mobile and TV.
 
 ## Technology Stack
@@ -92,7 +91,7 @@ If you enjoy using PineApple Music, consider supporting the development!
 
 ## Version Information
 
-**PineApple Music 1.0.4**
+**PineApple Music 2.0.0**
 
 ## Troubleshooting
 

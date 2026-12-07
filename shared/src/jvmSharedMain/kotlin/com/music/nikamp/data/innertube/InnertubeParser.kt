@@ -1475,6 +1475,40 @@ object InnertubeParser {
      * (instead of "50 songs"), or the word right in a title like
      * "Daily Top Music Videos".
      */
+    data class HistorySection(
+        val heading: String,
+        val songs: List<Song>,
+    )
+
+    data class HistoryFeedPage(
+        val sections: List<HistorySection>,
+        val continuation: String?,
+    )
+
+    /**
+     * Parses `FEmusic_history` (or its continuations) preserving each chronological
+     * section heading ("Today", "Yesterday", "Last week", month names, etc.) and
+     * EVERY individual play occurrence (without deduplicating repeat listens).
+     */
+    fun parseHistoryFeed(root: JsonElement): HistoryFeedPage {
+        val sections = mutableListOf<HistorySection>()
+        val pageCredit = pageCredit(root)
+        collectRenderers(root, "musicShelfRenderer").forEach { shelf ->
+            val heading = shelf.o("title").runs()
+                .ifBlank { shelf.o("header").o("musicShelfHeaderRenderer").o("title").runs() }
+            val songs = shelf.a("contents").orEmpty().mapNotNull { row ->
+                parseResponsiveListItem(row.o("musicResponsiveListItemRenderer"), pageCredit)
+            }
+            if (songs.isNotEmpty()) {
+                sections += HistorySection(heading = heading, songs = songs)
+            }
+        }
+        return HistoryFeedPage(
+            sections = sections,
+            continuation = continuationToken(root),
+        )
+    }
+
     private val VIDEO_WORD = Regex("""\bvideos?\b""", RegexOption.IGNORE_CASE)
 }
 

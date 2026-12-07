@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PineApple Music</string>
     <string name="playback_channel_name">מתנגן כעת</string>
@@ -668,216 +668,61 @@
         <item quantity="other">%1$d חודשי האזנה</item>
     </plurals>
     <string name="hebrew">עברית</string>
-
-    <!-- Listen together -->
-    <string name="listen_together">להאזין ביחד</string>
-    <string name="listen_together_subtitle">שתפו קוד ונגנו את אותה מוזיקה, יחד</string>
-    <string name="listen_together_in_party">במסיבה · %1$s</string>
-    <string name="listen_together_sign_in_footer">האזנה משותפת דורשת חשבון, כדי שכל מי שבמסיבה יראה מי עוד נמצא בה.</string>
-    <string name="listen_together_server">שרת המסיבה</string>
-    <string name="listen_together_server_online">מחובר · %1$d מ״ש</string>
-    <string name="listen_together_server_online_fallback">מחובר (גיבוי ברירת מחדל) · %1$d מ״ש</string>
-    <string name="listen_together_server_offline">לא ניתן להגיע אליו כרגע</string>
-    <string name="listen_together_server_checking">בבדיקה…</string>
-    <string name="listen_together_server_unknown">הקישו לבדיקה</string>
-    <string name="listen_together_custom_server">שימוש בשרת שלכם</string>
-    <string name="listen_together_custom_server_footer">השאירו ריק כדי להשתמש בשרת המובנה. אם אתם מריצים עותק משלכם, כל מי שבמסיבה צריך להפנות לאותו שרת.</string>
-    <string name="listen_together_using_default">נעשה שימוש בשרת המובנה</string>
-    <string name="listen_together_remove_server">הסרת השרת</string>
-    <string name="listen_together_switched_to_default">עברתם לשרת ברירת המחדל</string>
-    <string name="listen_together_custom_server_saved">השרת המותאם אישית נשמר</string>
-    <string name="listen_together_create">יצירת מסיבה</string>
-    <string name="listen_together_create_subtitle">קבלו קוד לשיתוף עם חברים</string>
-    <string name="listen_together_create_footer">תקבלו קוד של שישה תווים. כל מי שיש לו אותו יכול להצטרף, עד %1$d מכשירים כולל שלכם.</string>
-    <string name="listen_together_profile">פרופיל המסיבה שלכם</string>
-    <string name="listen_together_nickname_hint">כינוי למסיבה הזו</string>
-    <string name="listen_together_party_size">גודל המסיבה</string>
-    <string name="listen_together_party_size_subtitle">בחרו 2–10 מאזינים</string>
-    <string name="listen_together_host_controls">רק אתם יכולים לשנות את הקיבולת או להסיר מאזינים</string>
-    <string name="listen_together_remove">הסרה</string>
-    <string name="listen_together_activity">פעילות אחרונה</string>
-    <string name="listen_together_activity_footer">הסשן הזה בלבד · החדש ביותר קודם · עד 100 פעולות</string>
-    <string name="listen_together_activity_played">התחיל/ה השמעה</string>
-    <string name="listen_together_activity_paused">השהה/תה השמעה</string>
-    <string name="listen_together_activity_seeked">דילג/ה בתוך הרצועה</string>
-    <string name="listen_together_activity_skipped">דילג/ה קדימה</string>
-    <string name="listen_together_activity_went_back">חזר/ה אחורה</string>
-    <string name="listen_together_activity_added">הוסיף/ה לתור</string>
-    <string name="listen_together_activity_removed_track">הסיר/ה רצועה מהתור</string>
-    <string name="listen_together_activity_cleared">ניקה/תה את הרצועות הבאות</string>
-    <string name="listen_together_activity_reordered">סידר/ה מחדש את התור</string>
-    <string name="listen_together_activity_removed_member">הסיר/ה מאזין</string>
-    <string name="listen_together_activity_changed_size">שינה/תה את גודל המסיבה</string>
-    <string name="listen_together_activity_updated">עדכן/ה את המסיבה</string>
-    <string name="listen_together_join">הצטרפות למסיבה</string>
-    <string name="listen_together_join_action">הצטרפות</string>
-    <string name="listen_together_code_hint">שש אותיות או ספרות</string>
-    <string name="listen_together_code">קוד המסיבה</string>
-    <string name="listen_together_code_footer">הקריאו אותו או שלחו אותו. האותיות O ו-I אינן בשימוש, ולכן O היא תמיד אפס.</string>
     <string name="copy_code">העתקת הקוד</string>
-    <string name="listen_together_share_text">תאזינו איתי ב-PineApple Music — קוד מסיבה %1$s</string>
-    <string name="listen_together_now_playing">מתנגן כעת</string>
-    <string name="listen_together_nothing_playing">עוד לא מתנגן כלום</string>
-    <string name="listen_together_listening">מאזינים · %1$d מתוך %2$d</string>
-    <string name="listen_together_members_footer">במסיבה יש מקום ל-%1$d מכשירים. כל מי שנמצא בה יכול לשלוט במוזיקה.</string>
-    <string name="listen_together_you">אתם</string>
-    <string name="listen_together_host">מארח</string>
-    <string name="listen_together_away">מרוחק — המקום נשמר</string>
-    <string name="listen_together_landing_title">התחלת מסיבה</string>
-    <string name="listen_together_landing_subtitle">כי מוזיקה נשמעת טוב יותר ביחד. הזמינו חברים להאזין ולהוסיף שירים בזמן אמת, איפה שהם לא יהיו.</string>
-    <string name="listen_together_create_action">יצירת מסיבה</string>
-    <string name="listen_together_join_existing">הצטרפות למסיבה קיימת</string>
-    <string name="listen_together_create_sheet_subtitle">בחרו איך תופיעו, וכמה אנשים יוכלו להצטרף.</string>
-    <string name="listen_together_creating">יוצר…</string>
-    <string name="listen_together_joining">מצטרף…</string>
-    <string name="listen_together_full">המסיבה הזו מלאה</string>
-    <string name="listen_together_join_question">להצטרף למסיבה של %1$s?</string>
-    <string name="listen_together_join_question_unnamed">להצטרף למסיבה הזו?</string>
-    <string name="listen_together_not_now">לא עכשיו</string>
-    <string name="listen_together_preview_footer">המשתתפים במסיבה יראו את השם ותמונת הפרופיל שלכם.</string>
-    <string name="listen_together_invite_title">הזמינו חברים למסיבה שלכם</string>
-    <string name="listen_together_share_link">שיתוף קישור</string>
-    <string name="listen_together_scan_qr">סריקת קוד QR</string>
-    <string name="listen_together_scan_qr_subtitle">חברים יכולים לסרוק את זה כדי להצטרף.</string>
-    <string name="listen_together_invite">הזמנה</string>
-    <string name="listen_together_host_only">רק אני שולט/ת במוזיקה</string>
-    <string name="listen_together_host_only_subtitle">כל השאר מאזינים יחד ויכולים להשהות במכשיר שלהם</string>
-    <string name="listen_together_host_only_notice">רק המארח/ת יכול/ה לשלוט במוזיקה</string>
-    <string name="listen_together_leave">יציאה מהמסיבה</string>
-    <string name="listen_together_leave_subtitle">האחרים ממשיכים להאזין</string>
-    <string name="listen_together_reconnecting">מתחבר מחדש…</string>
-    <string name="listen_together_syncing_clock">מודד את השעון…</string>
-    <string name="listen_together_in_sync">מסונכרן · %1$d מ״ש הלוך ושוב</string>
-    <string name="listen_together_custom_server_dialog_title">להצטרף למסיבה בשרת מותאם אישית?</string>
-    <string name="listen_together_custom_server_dialog_message">המסיבה הזו מתארחת בשרת חיצוני:\n\n%1$s\n\nלהחליף את שרת המסיבות ולהצטרף למסיבה %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">החלפה והצטרפות</string>
-    <string name="listen_together_official_server_dialog_title">לעבור לשרת הרשמי?</string>
-    <string name="listen_together_official_server_dialog_message">המסיבה הזו מתארחת בשרת הרשמי של PineApple Music.\n\nלחזור לשרת הרשמי ולהצטרף למסיבה %1$s?</string>
-    <string name="listen_together_switch_failed_stayed_in_party">לא ניתן להצטרף למסיבה: %1$s. נשארתם במסיבה %2$s.</string>
-    <string name="listen_together_switch_failed">לא ניתן להצטרף למסיבה: %1$s.</string>
-    <string name="listen_together_ping">%1$d ms</string>
-    <string name="listen_together_server_offline_dash">—</string>
-    <string name="listen_together_invalid_server_url">כתובת שרת לא תקינה. הזינו כתובת תקינה (למשל https://your-server.com)</string>
-    <string name="listen_together_err_whitespace">כתובת השרת לא יכולה לכלול רווחים</string>
-    <string name="listen_together_err_invalid_path">כתובת השרת כוללת נתיב לא תקין</string>
-    <string name="listen_together_err_no_path">כתובת השרת לא יכולה לכלול נתיב</string>
-    <string name="listen_together_err_no_query">כתובת השרת לא יכולה לכלול פרמטרים של שאילתה</string>
-    <string name="listen_together_err_no_fragment">כתובת השרת לא יכולה לכלול מקטעים</string>
-    <string name="listen_together_err_invalid_port">פורט השרת חייב להיות בין 1 ל-65535</string>
-    <string name="listen_together_custom_server_connected">מחובר לשרת המותאם אישית</string>
-    <string name="listen_together_custom_server_unreachable_fallback">אין גישה לשרת המותאם אישית. נעשה שימוש בשרת הגיבוי המוגדר כברירת מחדל.</string>
-    <string name="listen_together_status_custom_online">מחובר לשרת המותאם אישית · %1$d מ״ש</string>
-    <string name="listen_together_status_custom_fallback">אין גישה לשרת המותאם אישית · שימוש בגיבוי ברירת המחדל (%1$d מ״ש)</string>
-    <string name="listen_together_status_all_offline">גם השרת המותאם אישית וגם שרת ברירת המחדל לא מחוברים</string>
-    <string name="listen_together_top_bar_fallback">גיבוי · %1$s</string>
-
     <string name="vietnamese">וייטנאמית</string>
-
     <string name="miscellaneous_footer">כשמופעל, סגירת האפליקציה ממסך האפליקציות האחרונות תעצור גם את השמעת המוזיקה.</string>
-
-
     <plurals name="track_count_plural">
         <item quantity="one">רצועה %1$d</item>
         <item quantity="other">%1$d רצועות</item>
     </plurals>
-
     <string name="account_profiles_help">לחשבון Google יכולים להיות פרופילים אישיים ועסקיים, לכל אחד ספרייה והיסטוריה משלו.</string>
-
     <string name="accounts">חשבונות</string>
-
     <string name="add_account">הוסף חשבון</string>
-
     <string name="add_addon">הוסף תוסף</string>
-
     <string name="add_addon_detail">חבר את PineApple Music לשרת תוספים</string>
-
     <string name="addon_url_description">הדבק את כתובת ה-URL של התוסף — תיקיית שורש או manifest.json.</string>
-
     <string name="advanced_options">אפשרויות מתקדמות</string>
-
     <string name="automix_mode_balanced">מאוזן</string>
-
     <string name="automix_mode_balanced_subtitle">2 תהליכונים · איזון מומלץ בין מהירות לסוללה</string>
-
     <string name="automix_mode_efficient">חסכוני</string>
-
     <string name="automix_mode_efficient_subtitle">תהליכון 1 · צריכת סוללה וחימום מינימליים</string>
-
     <string name="automix_mode_performance">ביצועים</string>
-
     <string name="automix_mode_performance_subtitle">4 תהליכונים · ניתוח מהיר ביותר · שימוש מוגבר בסוללה</string>
-
-
     <string name="automix_performance">ביצועי Automix</string>
-
     <string name="automix_performance_subtitle">מגדיר כמה מעבד הניתוח ברקע יכול לצרוך</string>
-
     <string name="automix_performance_warning">ביצועים גבוהים מנתחים מהר יותר, אך צורכים יותר סוללה.</string>
-
     <string name="blur_unfocused_lyrics">טשטש מילים שאינן בפוקוס</string>
-
     <string name="blur_unfocused_lyrics_subtitle">שומר על המיקוד בשורה הנוכחית</string>
-
     <string name="brand_account">חשבון מותג</string>
-
     <string name="card_plays_format">%1$s השמעות</string>
-
     <string name="card_songs_format">%1$s שירים</string>
-
     <string name="card_views_format">%1$s צפיות</string>
-
     <string name="channel_session_unavailable">אין עדיין סשן כאן — פתח תחילה את YouTube Music</string>
-
     <string name="channel_switch_instructions">החלף באמצעות האווטאר, ואז לחץ על \'השתמש בערוץ זה\'</string>
-
     <string name="choose_a_channel">בחר ערוץ</string>
-
     <string name="choose_profile">בחר פרופיל</string>
-
     <string name="convert_to_audio">המר לאודיו</string>
     <string name="convert_to_video">המרה לווידאו</string>
-
     <string name="converting_to_audio">ממיר לאודיו…</string>
-
     <string name="current_account">חשבון נוכחי</string>
-
     <string name="current_profile">פרופיל נוכחי</string>
-
     <string name="default_youtube_profile">פרופיל ברירת מחדל של YouTube Music</string>
-
     <string name="dolby_atmos">Dolby Atmos</string>
-
     <string name="dolby_atmos_subtitle">משמיע גרסה מרחבית עשירה יותר כאשר זמינה.</string>
-
     <string name="dolby_atmos_unavailable">מכשיר זה אינו תומך ב-Atmos, שירים ינוגנו בגרסה רגילה</string>
-
     <string name="export_compatible_downloads">ייצא הורדות תואמות</string>
-
     <string name="legacy_mesh_gradient">גרדיאנט רשת קלאסי</string>
-
     <string name="legacy_mesh_gradient_subtitle">מחזיר את כתמי הצבע הנעים מגרסה v1.5</string>
-
     <string name="liquid_glass">זכוכית נוזלית</string>
-
     <string name="liquid_glass_subtitle">אפקט זכוכית בסרגל הניווט. Android 12+ בלבד.</string>
-
     <string name="liquid_glass_unavailable">דורש Android 12 ומעלה</string>
-
     <string name="listen_as">האזן כ-</string>
-
     <string name="lyrics_debug_logs">יומני ניפוי שגיאות של מילים</string>
-
     <string name="lyrics_debug_logs_subtitle">הצג שאילתות API בזמן אמת בלוח המילים</string>
-
     <string name="manage_accounts">נהל חשבונות</string>
-
     <string name="output_precision">דיוק פלט</string>
-
     <string name="personal">אישי</string>
-
-
     <string name="playlist_action">פלייליסט</string>
-
     <string name="prefer_usb_dac">העדף USB DAC</string>
     <string name="loudness_normalization">נרמול עוצמה</string>
     <string name="loudness_normalization_subtitle">מביא כל רצועה לאותה עוצמה נשמעת</string>
@@ -892,275 +737,139 @@
     <string name="loudness_measuring">מודד…</string>
     <string name="loudness_gain_db">%1$s dB</string>
     <string name="loudness_lufs">%1$s LUFS</string>
-
     <string name="profile_unavailable">אין עדיין פרופיל מחובר זמין בדף זה.</string>
-
     <string name="profiles">פרופילים</string>
-
     <string name="radio_started">רדיו %1$s הופעל</string>
-
     <string name="revert_to_original">שחזר למקור</string>
-
     <string name="scrobble_primary_artist_only">בצע סקרובל לאמן הראשי בלבד</string>
-
     <string name="scrobble_primary_artist_only_subtitle">השתמש באמן הראשון כאשר רשומים מספר אמנים</string>
-
     <string name="select_all">בחר הכל</string>
-
     <string name="selected_account">חשבון נבחר</string>
-
     <string name="shelf_100_on_repeat">בלופ חוזר</string>
-
     <string name="shelf_artists_on_the_rise">אמנים בצמיחה</string>
-
     <string name="shelf_chart">מצעד</string>
-
     <string name="shelf_charts">מצעדים</string>
-
     <string name="shelf_commute">בדרכים</string>
-
     <string name="shelf_concerts">הופעות</string>
-
     <string name="shelf_energy_boosters">זריקת אנרגיה</string>
-
     <string name="shelf_featured_playlists_for_you">פלייליסטים מומלצים עבורך</string>
-
     <string name="shelf_feel_good">מצב רוח טוב</string>
-
     <string name="shelf_focus">ריכוז</string>
-
     <string name="shelf_for_you">עבורך</string>
-
     <string name="shelf_forgotten_favorites">מועדפים שנשכחו</string>
-
     <string name="shelf_from_the_community">מהקהילה</string>
-
     <string name="shelf_from_your_library">מהספרייה שלך</string>
-
     <string name="shelf_hits_today">הלהיטים של היום</string>
-
     <string name="shelf_listen_again">האזן שוב</string>
-
     <string name="shelf_mixed_for_you">מיקסים עבורך</string>
-
     <string name="shelf_new_albums_singles">אלבומים וסינגלים חדשים</string>
-
     <string name="shelf_new_releases">יציאות חדשות</string>
-
     <string name="shelf_party">מסיבה</string>
-
     <string name="shelf_quick_picks">בחירות מהירות</string>
-
     <string name="shelf_recents">אחרונים</string>
-
     <string name="shelf_recommended_music_videos">קליפים מומלצים</string>
-
     <string name="shelf_relax">רוגע</string>
-
     <string name="shelf_romance">רומנטיקה</string>
-
     <string name="shelf_sad">עצוב</string>
-
     <string name="shelf_shorts">Shorts</string>
-
     <string name="shelf_similar_to">דומה ל-%1$s</string>
-
     <string name="shelf_single">סינגל</string>
-
     <string name="shelf_sleep">שינה</string>
-
     <string name="shelf_song_item">שיר</string>
-
     <string name="shelf_top_music_videos">קליפים מובילים</string>
-
     <string name="shelf_top_tunes_right_now">השירים החמים עכשיו</string>
-
     <string name="shelf_trending">פופולרי עכשיו</string>
-
     <string name="shelf_trending_community_playlists">פלייליסטים קהילתיים פופולריים</string>
-
     <string name="shelf_workout">אימון</string>
-
     <string name="shelf_youtube_charts">מצעדי YouTube</string>
-
     <string name="sort_date_added_oldest">תאריך הוספה (מהישן לחדש)</string>
-
     <string name="sort_date_added_toggle">תאריך הוספה</string>
-
     <string name="sort_default">סדר ברירת מחדל</string>
-
     <string name="sort_library">מיין</string>
-
     <string name="sort_songs">מיין שירים</string>
-
     <string name="source_already_added">כבר נוסף בתור %1$s</string>
-
     <string name="source_skipped_by_quality">לא בשימוש ב-%1$s · איכות הוגדרה ל-%2$s</string>
-
     <string name="source_unrecognised">PineApple Music לא זיהה את הקישור הזה</string>
-
     <string name="start_radio">הפעל רדיו</string>
-
     <string name="subscribe">הירשם כמנוי</string>
-
     <string name="subscriptions">מנויים</string>
-
     <string name="switch_account">החלף חשבון</string>
-
     <string name="switch_profile_hint">החלף באמצעות האווטאר, ואז השתמש בפרופיל זה.</string>
-
     <string name="unsubscribe">בטל מנוי</string>
-
     <string name="upgrade_quality">שדרג איכות</string>
-
     <string name="use_this_channel">השתמש בערוץ זה</string>
-
     <string name="use_this_profile">השתמש בפרופיל זה</string>
-
-
     <string name="lyrics_offset">Lyrics offset</string>
-
-
-
-
-
     <string name="auto_quick_picks">Quick picks</string>
-
     <string name="auto_recents">Recent</string>
-
     <string name="auto_liked">Liked songs</string>
-
     <string name="auto_login_title">Sign in to YouTube on your phone</string>
-
     <string name="auto_login_subtitle">Open PineApple Music on your phone to sign in</string>
-
     <string name="auto_empty_recents_title">No recent songs</string>
-
     <string name="auto_empty_recents_subtitle">Songs you play will appear here</string>
-
     <string name="auto_empty_quick_picks_title">No suggestions</string>
-
     <string name="auto_empty_quick_picks_subtitle">Check your connection and try again</string>
-
     <string name="auto_empty_playlists_title">No playlists available</string>
-
     <string name="auto_empty_playlists_subtitle">Check your connection and try again</string>
-
     <string name="auto_empty_liked_title">No liked songs</string>
-
     <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
-
     <string name="auto_empty_offline_title">No offline songs</string>
-
     <string name="auto_empty_offline_subtitle">Download songs on your phone to listen here</string>
-
     <string name="auto_unavailable_title">Content unavailable</string>
-
     <string name="auto_unavailable_subtitle">Reopen the folder and try again</string>
-
     <string name="settings_search_hint">Search settings</string>
-
     <string name="settings_search_empty">No settings match “%1$s”</string>
-
     <string name="prefer_music_only">Prefer music-only version</string>
-
     <string name="prefer_music_only_subtitle">For music videos, show the video details while finding and loading the catalogue audio version</string>
     <string name="smart_version_alignment">יישור אודיו חכם</string>
     <string name="smart_version_alignment_subtitle">ניתוח צורות הגל כדי למצוא בדיוק את רגע ההשמעה התואם</string>
-
     <string name="equalizer_footer">Shapes the sound inside PineApple Music, before it reaches the system.</string>
-
     <string name="equalizer_dynamic">Dynamic</string>
-
     <string name="equalizer_manual">Manual</string>
-
     <string name="equalizer_tone">Tone</string>
-
     <string name="equalizer_tilt">Tilt</string>
-
     <string name="equalizer_contour">Contour</string>
-
     <string name="equalizer_broad">Broad</string>
-
     <string name="equalizer_focused">Focused</string>
-
     <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
-
     <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
-
     <string name="equalizer_preset">Preset</string>
-
     <string name="equalizer_bands">Bands</string>
-
     <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
-
     <string name="equalizer_reset">Reset all bands</string>
-
     <string name="equalizer_balance">Balance</string>
-
     <string name="equalizer_balance_left">L</string>
-
     <string name="equalizer_balance_right">R</string>
-
     <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
     <string name="equalizer_bitstream_title">לא פועל כרגע</string>
     <string name="equalizer_bitstream_subtitle">הרצועה הזו נשלחת לפלט בלי פענוח</string>
     <string name="equalizer_bitstream_footer">האקולייזר פועל על אודיו מפוענח. הרצועה הזו מועברת כ-bitstream שהמכשיר שלכם מפענח בעצמו, כך שאין כאן דגימות לסנן.</string>
-
     <string name="system_equalizer">System equalizer</string>
-
     <string name="system_equalizer_subtitle">Your device\'s own panel</string>
-
     <string name="system_equalizer_footer">Runs after PineApple Music\'s, on the whole audio session. Using both applies both.</string>
-
     <string name="eq_preset_flat">Flat</string>
-
     <string name="eq_preset_acoustic">Acoustic</string>
-
     <string name="eq_preset_bass_boost">Bass boost</string>
-
     <string name="eq_preset_bass_cut">Bass cut</string>
-
     <string name="eq_preset_vocal">Vocal</string>
-
     <string name="eq_preset_treble_boost">Treble boost</string>
-
     <string name="eq_preset_treble_cut">Treble cut</string>
-
     <string name="eq_preset_loudness">Loudness</string>
-
     <string name="eq_preset_spoken_word">Spoken word</string>
-
     <string name="eq_preset_electronic">Electronic</string>
-
     <string name="eq_preset_rock">Rock</string>
-
     <string name="eq_preset_hip_hop">Hip-hop</string>
-
     <string name="eq_preset_jazz">Jazz</string>
-
     <string name="eq_preset_classical">Classical</string>
-
     <string name="eq_preset_small_speakers">Small speakers</string>
-
     <string name="eq_preset_late_night">Late night</string>
-
     <string name="eq_preset_custom">Custom</string>
-
     <string name="translation_language">Translation language</string>
-
     <string name="translation_language_description">The language the translate button turns lyrics into.</string>
-
     <string name="translation_language_app_default">App language</string>
-
     <string name="translation_language_subtitle">Follows the app language</string>
-
     <string name="search_languages">Search languages</string>
-
     <string name="no_languages_match">No languages match</string>
-
-
-
     <string name="audio_pipeline">Audio Pipeline</string>
     <string name="cast_dialog_title">Cast</string>
     <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
@@ -1172,57 +881,30 @@
     <string name="cast_track_unsupported">This track can\'t be cast</string>
     <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
     <string name="audio_pipeline_subtitle">נתיב האות בזמן אמת, מהמפענח ועד הפלט</string>
-
     <string name="pipeline_track_info">Track Info</string>
-
     <string name="pipeline_decoder">Decoder</string>
-
     <string name="pipeline_resampler">Resampler</string>
-
     <string name="pipeline_dsp">DSP</string>
-
     <string name="pipeline_output_device">Output Device</string>
-
     <string name="pipeline_source">Source</string>
-
     <string name="pipeline_format">Format</string>
-
     <string name="pipeline_bit_depth">Bit Depth</string>
-
     <string name="pipeline_sample_rate">Sample Rate</string>
-
     <string name="pipeline_bitrate">Bitrate</string>
-
     <string name="pipeline_channels">Channels</string>
-
     <string name="pipeline_decoder_name">Decoder Name</string>
-
     <string name="pipeline_io_rate">I/O Rate</string>
-
     <string name="pipeline_type">Type</string>
-
     <string name="pipeline_cutoff">Cutoff</string>
-
     <string name="pipeline_quality">Quality</string>
-
     <string name="pipeline_pcm_format">PCM Format</string>
-
     <string name="pipeline_eq_preset">EQ Preset</string>
-
     <string name="pipeline_stereo_expand">Stereo Expand</string>
-
     <string name="pipeline_buffers">Buffers</string>
-
     <string name="pipeline_output_api">Output API</string>
-
     <string name="pipeline_device_name">Device Name</string>
-
-
-
     <string name="shared_link">Shared link</string>
-
     <string name="song_will_play_next">Song will play next</string>
-
     <string name="song_added_to_queue">Song added to queue</string>
     <string name="song_added_to_playlist">נוסף לרשימת ההשמעה</string>
     <string name="song_already_in_playlist">כבר ברשימת ההשמעה</string>
@@ -1234,24 +916,9 @@
         <item quantity="one">נוסף לרשימת השמעה %1$d</item>
         <item quantity="other">נוסף ל-%1$d רשימות השמעה</item>
     </plurals>
-    <string name="party_queue_full">התור מלא (עד %d שירים במסיבה)</string>
-
     <string name="paxsenix_api_key">PaxSenix API key</string>
-
     <string name="paxsenix_api_key_configured">PaxSenix API key — configured</string>
-
     <string name="paxsenix_api_key_missing">PaxSenix API key — optional, not configured</string>
-
-
-
-
-
-
-
-
-
-
-
     <string name="source_needs_lossless_output">דורש פלט ללא אובדן · השתמשו במכשיר שתומך באודיו ללא אובדן</string>
     <string name="source_needs_lossless_bt_codec">דורש פלט ללא אובדן · ה‑Bluetooth משתמש ב‑%1$s; השתמשו במכשיר שתומך באודיו ללא אובדן</string>
     <string name="source_needs_lossless_bt_unknown">דורש פלט ללא אובדן · לא ניתן לדעת באיזה קודק Bluetooth נעשה שימוש</string>
@@ -1324,10 +991,6 @@
     <string name="replay_period_yearly">שנתי</string>
     <string name="replay_period_lifetime">כל הזמן</string>
     <string name="onboarding_title">מיליוני שירים, בסטרימינג ב-PineApple Music</string>
-    <string name="onboarding_name_prompt">איך לקרוא לך?</string>
-    <string name="onboarding_name_hint">השם שלך</string>
-    <string name="onboarding_name_footer">חברים רואים את זה כשמאזינים יחד. אפשר לשנות זאת מאוחר יותר בהגדרות.</string>
-    <string name="onboarding_next">הבא</string>
     <string name="onboarding_connect_title">חיבור חשבון YouTube</string>
     <string name="onboarding_connect_body">הביאו איתכם את הספרייה, הפלייליסטים והמיקסים, והתחילו מסיבת האזנה משותפת עם חברים.</string>
     <string name="onboarding_sign_in_google">התחברות עם Google</string>
@@ -1376,4 +1039,105 @@
     <string name="song_info_unavailable">לא זמין</string>
     <string name="song_info_error">לא ניתן לטעון חלק מהמידע.</string>
     <string name="song_info_retry">ניסיון חוזר</string>
+    <string name="recap_landing_dive_in">בואו נצלול פנימה</string>
+    <string name="recap_landing_headline_end">כבר כאן.</string>
+    <string name="replay_year_early_bird">משכים קום</string>
+    <string name="lyrics_share_image">תמונה</string>
+    <string name="replay_year_summary_minutes">דקות האזנה</string>
+    <string name="recap_landing_minutes_chip">%1$s דקות</string>
+    <plurals name="replay_year_songs_word">
+        <item quantity="one">שיר</item>
+        <item quantity="two">שירים</item>
+        <item quantity="other">שירים</item>
+    </plurals>
+    <string name="replay_library_year_badge">REPLAY ’%1$s</string>
+    <string name="replay_year_minutes_days_start">זה</string>
+    <string name="replay_year_summary_artists">אמנים מובילים</string>
+    <string name="recap_landing_headline_start">סיכום %1$s שלך</string>
+    <string name="replay_year_discovery_start">השנה גילית</string>
+    <string name="lyrics_share_canvas">קנבס</string>
+    <string name="replay_year_all_day_detail">בוקר, צהריים או לילה – תמיד משהו התנגן.</string>
+    <string name="replay_year_busiest_minutes">%1$s דקות מוזיקה ביום אחד</string>
+    <string name="recap_landing_maybe_later">אולי אחר כך</string>
+    <string name="replay_year_minutes_start">השנה האזנת במשך</string>
+    <string name="lyrics_share_video">וידאו</string>
+    <string name="replay_year_albums">אלבומים שחיית בתוכם</string>
+    <string name="replay_year_artist_start">האמן המוביל שלך השנה היה…</string>
+    <string name="replay_library_year_title">סיכום %1$s שלך כבר כאן</string>
+    <string name="replay_year_golden_hour_detail">בערבים המוזיקה יצאה החוצה.</string>
+    <string name="replay_year_summary_title">ה-%1$s שלך</string>
+    <string name="replay_year_genres_start">הסאונד שלך השנה</string>
+    <string name="replay_year_age_start">בהתאם לטעם המוזיקלי שלך,\nגיל ההאזנה שלך הוא</string>
+    <string name="replay_year_age_years">שנים</string>
+    <string name="replay_year_age_era_gen_z">גל שנות ה-2020</string>
+    <string name="replay_year_age_era_modern">דופק מודרני</string>
+    <string name="replay_year_age_era_2010s">דור שנות ה-2010</string>
+    <string name="replay_year_age_era_retro">רוח שנות ה-90 וה-2000</string>
+    <string name="replay_year_age_era_classics">אוזן על-זמנית</string>
+    <string name="replay_year_age_era_old_soul">נשמה קלאסית</string>
+    <string name="replay_year_age_detail_genres">עוצב על ידי האזנה ל-%1\.</string>
+    <string name="replay_year_age_detail_default">מסונכרן עם התקופה והקצב של השירים המובילים שלך.</string>
+    <string name="replay_year_unmute">ביטול השתקת הסיפור</string>
+    <string name="replay_year_building">בונים את השנה שלך…</string>
+    <string name="replay_year_night_owl">ינשוף לילה</string>
+    <string name="recap_landing_top_artist_chip">האמן המוביל · %1$s</string>
+    <string name="replay_year_minutes_days_value">%1$s ימים</string>
+    <string name="replay_year_night_owl_detail">רוב ההאזנה שלך הייתה אחרי 22:00.</string>
+    <plurals name="replay_year_played_times">
+        <item quantity="one">הושמע פעם אחת</item>
+        <item quantity="two">הושמע %1$s פעמים</item>
+        <item quantity="other">הושמע %1$s פעמים</item>
+    </plurals>
+    <string name="replay_year_open">פתיחת ה-Replay שלך %1$s</string>
+    <string name="replay_year_opener_end">שלך ב-PineApple Music</string>
+    <string name="replay_year_mute">השתקת הסיפור</string>
+    <string name="replay_year_opener_start">ה-</string>
+    <string name="replay_year_early_bird_detail">הימים שלך התחילו עם מוזיקה לפני 10:00.</string>
+    <string name="lyrics_share_show_logo">הצגת הלוגו של PineApple Music</string>
+    <string name="lyrics_share_gradient">מעבר צבע</string>
+    <string name="replay_year_opener_detail">בואו נסתכל אחורה על מה שהשמעת.</string>
+    <string name="replay_library_all_charts">כל הנתונים</string>
+    <string name="replay_year_months">השנה שלך, חודש אחר חודש</string>
+    <string name="replay_year_summary_songs">שירים מובילים</string>
+    <plurals name="replay_year_albums_word">
+        <item quantity="one">אלבום</item>
+        <item quantity="two">אלבומים</item>
+        <item quantity="other">אלבומים</item>
+    </plurals>
+    <string name="replay_year_minutes_days_end">של מוזיקה.</string>
+    <string name="replay_year_play_cta">הפעל Replay ’%1$s</string>
+    <string name="replay_year_top_artists">האמנים המובילים שלך</string>
+    <string name="replay_year_golden_hour">שעת הזהב</string>
+    <string name="replay_year_top_songs">שאר השירים המובילים שלך</string>
+    <string name="recap_landing_subtitle">השירים שבלופ, היום הכי מוזיקלי שלך והרגעים שנשארו איתך.</string>
+    <string name="replay_year_busiest_song">בעיקר %1$s</string>
+    <string name="lyrics_share_saving">שומר…</string>
+    <string name="replay_year_busiest_start">היום הגדול שלך היה</string>
+    <string name="replay_year_daytime">חולם בשעות היום</string>
+    <string name="replay_library_year_subtitle">הקש כדי לחזור אל השירים, האמנים והרגעים שהגדירו את השנה שלך.</string>
+    <string name="replay_year_all_day">מסביב לשעון</string>
+    <string name="replay_year_song_start">והשיר של השנה שלך…</string>
+    <string name="replay_year_clock_start">התעוררת לחיים בסביבות</string>
+    <string name="replay_year_minutes_hours_value">%1$s שעות</string>
+    <plurals name="replay_year_minutes_word">
+        <item quantity="one">דקה</item>
+        <item quantity="two">דקות</item>
+        <item quantity="other">דקות</item>
+    </plurals>
+    <string name="replay_year_minutes_together">%1$s דקות ביחד</string>
+    <string name="replay_year_daytime_detail">המוזיקה המשיכה לנגן אצלך לאורך כל היום.</string>
+    <plurals name="replay_year_artists_word">
+        <item quantity="one">אמן</item>
+        <item quantity="two">אמנים</item>
+        <item quantity="other">אמנים</item>
+    </plurals>
+    <string name="replay_year_share_description">סרטון MP4 מונפש של הרגע הבולט שלך ב-2026, מוכן לשמירה או לשיתוף.</string>
+    <string name="replay_year_creating_video">יוצר MP4…</string>
+    <string name="replay_year_video_failed">לא ניתן היה ליצור סרטון</string>
+    <string name="recap_coming_soon_badge">REPLAY \'%1$s · בקרוב</string>
+    <string name="recap_coming_soon_headline_start">Replay %1$d</string>
+    <string name="recap_coming_soon_headline_end">מגיע בקרוב.</string>
+    <string name="recap_coming_soon_subtitle">האזינו עוד לסיכום טוב יותר — כל שיר, אמן אהוב ואלבום שאתם מנגנים מעצבים את הסיפור שלכם.</string>
+    <string name="recap_coming_soon_date_chip">מגיע ב-20 בדצמבר</string>
+    <string name="recap_coming_soon_cta">המשך להאזין</string>
 </resources>

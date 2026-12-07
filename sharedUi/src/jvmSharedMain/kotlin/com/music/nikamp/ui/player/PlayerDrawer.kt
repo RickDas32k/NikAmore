@@ -88,10 +88,10 @@ private const val DISMISS_DRAG_FRACTION = 0.25f
 
 /**
  * The bottom-edge drawer shell every player sheet in this package puts up —
- * [AudioOutputSheet] and [ListenTogetherMembersSheet] alike: dark over a
- * scrim, a grab handle, a title, drag down to put it away. Pulled out because
- * the drag gesture, the scrim fade tied to it, and the haze background are
- * identical between the two and worth keeping in exactly one place.
+ * [AudioOutputSheet] and others alike: dark over a scrim, a grab handle, a
+ * title, drag down to put it away. Pulled out because the drag gesture, the
+ * scrim fade tied to it, and the haze background are identical across them and
+ * worth keeping in exactly one place.
  *
  * Public because a platform's own player sheet draws in it too: the phone's
  * lyrics card goes up in this same shell rather than in a second one that would
@@ -106,6 +106,12 @@ fun PlayerDrawer(
     modifier: Modifier = Modifier,
     /** Air between the title and whatever the drawer opens with. */
     titleGap: Dp = 14.dp,
+    /**
+     * The tallest the drawer grows before its rows scroll. Most drawers are a
+     * list and want the cap; one whose actions sit at the bottom — the lyrics
+     * share — asks for more so they are on screen without a scroll.
+     */
+    maxHeight: Dp = 560.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -199,7 +205,7 @@ fun PlayerDrawer(
             modifier = Modifier
                 // Capped so a phone full of rows scrolls inside the drawer
                 // rather than growing one into a full-screen page.
-                .heightIn(max = 560.dp)
+                .heightIn(max = maxHeight)
                 // Capped before the fill, so [Modifier.fillMaxWidth] fills to
                 // the cap rather than to the window. Centred by the parent's
                 // own BottomCenter alignment once it is narrower.

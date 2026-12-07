@@ -150,6 +150,122 @@ object YtMusicRepository {
      */
     suspend fun history(): Result<List<Song>> = call("history") { fetchHistory() }
 
+    data class AccountReplaySnapshot(
+        val historySections: List<InnertubeParser.HistorySection>,
+        val recapSongs: List<Song>,
+        val listenAgainSongs: List<Song>,
+        val fetchedAtMs: Long = System.currentTimeMillis(),
+    )
+
+    /**
+     * Fetches Replay/Recap data from the signed-in YouTube Music account:
+     * 1. Multi-page `FEmusic_history` keeping dated sections & repeat plays.
+     * 2. `FEmusic_listening_review` (YouTube Music's own Recap page) + any linked Recap playlists.
+     * 3. User's library `"Recap"` playlists (`FEmusic_liked_playlists`) & Home `"Listen again"` shelf.
+     */
+    suspend fun accountReplay(year: Int): Result<AccountReplaySnapshot> = call("accountReplay:$year") {
+        if (Innertube.cookie == null) error("not signed in")
+        coroutineScope {
+            val historyDeferred = async {
+                val allSections = mutableListOf<InnertubeParser.HistorySection>()
+                var page = InnertubeParser.parseHistoryFeed(Innertube.browse(HISTORY))
+                allSections += page.sections
+                val seen = HashSet<String>()
+                var token = page.continuation
+                var pageCount = 1
+                while (token != null && seen.add(token) && pageCount < MAX_HISTORY_PAGES) {
+                    val next = runCatching {
+                        InnertubeParser.parseHistoryFeed(Innertube.browseContinuation(token))
+                    }.getOrNull() ?: break
+                    allSections += next.sections
+                    token = next.continuation
+                    pageCount++
+                }
+                allSections
+            }
+
+            val recapRawDeferred = async {
+                runCatching { Innertube.browse(LISTENING_REVIEW) }.getOrNull()
+            }
+
+            val playlistsDeferred = async {
+                runCatching { InnertubeParser.parseLibraryItems(Innertube.browse(LIBRARY_PLAYLISTS)) }
+                    .getOrDefault(emptyList())
+            }
+
+            val homeDeferred = async {
+                runCatching { InnertubeParser.parseHome(Innertube.browse("FEmusic_home")) }
+                    .getOrDefault(emptyList())
+            }
+
+            val historySections = runCatching { historyDeferred.await() }.getOrDefault(emptyList())
+            val recapRaw = recapRawDeferred.await()
+            val libraryPlaylists = playlistsDeferred.await()
+            val homeShelves = homeDeferred.await()
+
+            val recapBrowseIds = LinkedHashSet<String>()
+            val directRecapSongs = mutableListOf<Song>()
+            if (recapRaw != null) {
+                directRecapSongs += InnertubeParser.collectSongsDeep(recapRaw)
+                val recapShelves = InnertubeParser.parseHome(recapRaw) +
+                    InnertubeParser.parseHomeContinuation(recapRaw)
+                recapShelves.flatMap { it.items }.forEach { item ->
+                    item.browseId?.takeIf { it.startsWith("VL") || it.startsWith("PL") }?.let(recapBrowseIds::add)
+                    item.videoId?.let { vid ->
+                        directRecapSongs += Song(
+                            videoId = vid,
+                            title = item.title,
+                            artist = InnertubeParser.artistFromSubtitle(item.subtitle),
+                            thumbnailUrl = item.thumbnailUrl,
+                        )
+                    }
+                }
+            }
+
+            val yearText = year.toString()
+            libraryPlaylists
+                .filter { item ->
+                    item.title.contains("recap", ignoreCase = true) &&
+                        (item.title.contains(yearText) || !Regex("""\b20\d{2}\b""").containsMatchIn(item.title))
+                }
+                .mapNotNull { it.browseId }
+                .forEach(recapBrowseIds::add)
+
+            val playlistSongs = recapBrowseIds.take(MAX_RECAP_PLAYLISTS).map { id ->
+                async { runCatching { songsPaged(id) }.getOrDefault(emptyList()) }
+            }.awaitAll().flatten()
+
+            val recapSongs = (playlistSongs + directRecapSongs).distinctBy { it.videoId }
+
+            val listenAgainSongs = homeShelves
+                .filter { shelf ->
+                    shelf.title.contains("listen again", ignoreCase = true) ||
+                        shelf.title.contains("replay", ignoreCase = true) ||
+                        shelf.title.contains("recap", ignoreCase = true) ||
+                        shelf.title.contains("quick picks", ignoreCase = true)
+                }
+                .flatMap { shelf ->
+                    shelf.items.mapNotNull { item ->
+                        item.videoId?.let { vid ->
+                            Song(
+                                videoId = vid,
+                                title = item.title,
+                                artist = InnertubeParser.artistFromSubtitle(item.subtitle),
+                                thumbnailUrl = item.thumbnailUrl,
+                            )
+                        }
+                    }
+                }
+                .distinctBy { it.videoId }
+
+            AccountReplaySnapshot(
+                historySections = historySections,
+                recapSongs = recapSongs,
+                listenAgainSongs = listenAgainSongs,
+            )
+        }
+    }
+
     /** Account listening history for the Recents feed. */
     suspend fun recents(): Result<List<Song>> = call("recents") {
         if (Innertube.cookie != null) {
@@ -248,7 +364,10 @@ object YtMusicRepository {
     }
 
     private const val HISTORY = "FEmusic_history"
+    private const val LISTENING_REVIEW = "FEmusic_listening_review"
     private const val RECENT_TITLE = "Recents"
+    private const val MAX_HISTORY_PAGES = 5
+    private const val MAX_RECAP_PLAYLISTS = 2
 
     /** Enough to scroll through, short of turning the shelf into the history page. */
     private const val RECENT_LIMIT = 20

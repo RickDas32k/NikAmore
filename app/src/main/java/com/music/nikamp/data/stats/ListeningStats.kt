@@ -351,6 +351,41 @@ object ListeningStats {
         }
     }
 
+    /**
+     * One calendar [year] in full, for the Replay year story.
+     */
+    suspend fun year(year: Int): ReplayYearData = withContext(Dispatchers.IO) {
+        flushAndAwait()
+        val today = LocalDate.now()
+        val months = months().filter { it.year == year }
+        val merged = MergedBucket()
+        val dayMs = HashMap<String, Long>()
+        val monthTops = ArrayList<ReplayMonthTop>()
+        months.forEach { month ->
+            val bucket = read(month.toString()) ?: return@forEach
+            merged.add(bucket)
+            bucket.days.forEach { (day, ms) ->
+                val date = "${bucket.month}-%02d".format(Locale.ROOT, day)
+                dayMs[date] = (dayMs[date] ?: 0L) + ms
+            }
+            val single = MergedBucket().apply { add(bucket) }
+            single.toSummary(ReplayPeriod.THIS_YEAR, today).songs.firstOrNull()
+                ?.let { monthTops += ReplayMonthTop(month, it) }
+        }
+        val summary = merged.toSummary(ReplayPeriod.THIS_YEAR, today).copy(label = year.toString())
+        val busiestDaySong = summary.busiestDay?.let { date ->
+            val month = runCatching { YearMonth.parse(date.take(7)) }.getOrNull() ?: return@let null
+            val best = read(month.toString())?.tracks
+                ?.groupBy { it.id }
+                ?.mapValues { (_, entries) -> entries.sumOf { it.days[date]?.ms ?: 0L } }
+                ?.filterValues { it > 0 }
+                ?.maxByOrNull { it.value }
+                ?.key ?: return@let null
+            summary.songs.firstOrNull { it.song.videoId == best }?.song
+        }
+        ReplayYearData(year, summary, dayMs, monthTops, busiestDaySong)
+    }
+
     /** Every month with a file, oldest first. */
     fun months(): List<YearMonth> {
         if (!ready) return emptyList()
@@ -695,39 +730,7 @@ object ListeningStats {
                     .map { RankedEntry(it.name, it.sub, it.art, it.id, it.ms, it.plays) }
             }
 
-            // Genres are derived rather than stored — see [ArtistFacts]. An
-            // artist with no tag yet simply doesn't vote, which is why this can
-            // be an empty list on a page whose other charts are full.
-            val genreMs = LinkedHashMap<String, Long>()
-            val genrePlays = LinkedHashMap<String, Int>()
-            val genreArt = LinkedHashMap<String, String?>()
-            rankedArtists.forEach { artist ->
-                ArtistFacts.genresFor(artist.title).forEach { genre ->
-                    genreMs[genre] = (genreMs[genre] ?: 0L) + artist.ms
-                    genrePlays[genre] = (genrePlays[genre] ?: 0) + artist.plays
-                    if (genreArt[genre] == null) genreArt[genre] = artist.artworkUrl
-                }
-            }
-            // Anything still missing a picture is asked about now, so opening
-            // the page is a second way for these to fill in — the first being
-            // playing the music, which is no help to someone who has just
-            // installed a build that started collecting them.
-            rankedArtists.take(ARTISTS_TO_RESOLVE)
-                .filter { it.artworkUrl == null || it.browseId == null }
-                .forEach { ArtistFacts.noticed(it.title) }
-
-            val rankedGenres = genreMs.entries
-                .sortedByDescending { it.value }
-                .map {
-                    RankedEntry(
-                        title = it.key,
-                        subtitle = null,
-                        artworkUrl = genreArt[it.key],
-                        browseId = null,
-                        ms = it.value,
-                        plays = genrePlays[it.key] ?: 0,
-                    )
-                }
+            val rankedGenres = deriveGenres(rankedArtists, rankedSongs)
 
             val busiest = days.entries.maxByOrNull { it.value }
             return ReplaySummary(
@@ -778,6 +781,55 @@ object ListeningStats {
      * by every tool that looked at it because of one.
      */
     private const val UNIT_SEPARATOR = 31
+
+    internal fun deriveGenres(
+        rankedArtists: List<RankedEntry>,
+        rankedSongs: List<RankedSong>,
+    ): List<RankedEntry> {
+        val genreMs = LinkedHashMap<String, Long>()
+        val genrePlays = LinkedHashMap<String, Int>()
+        val genreArt = LinkedHashMap<String, String?>()
+
+        val songsByArtist = HashMap<String, MutableList<Song>>()
+        rankedSongs.forEach { ranked ->
+            val key = (primaryArtist(ranked.song.artist) ?: ranked.song.artist).trim().lowercase(Locale.ROOT)
+            if (key.isNotEmpty()) {
+                songsByArtist.getOrPut(key) { mutableListOf() }.add(ranked.song)
+            }
+        }
+
+        rankedArtists.forEach { artist ->
+            val hints = songsByArtist[artist.title.trim().lowercase(Locale.ROOT)].orEmpty()
+            val songTitles = hints.take(5).map { it.title }
+            val albumNames = hints.take(5).mapNotNull { it.albumName }
+            ArtistFacts.genresFor(artist.title, songTitles, albumNames).forEach { genre ->
+                genreMs[genre] = (genreMs[genre] ?: 0L) + artist.ms
+                genrePlays[genre] = (genrePlays[genre] ?: 0) + artist.plays
+                if (genreArt[genre] == null) genreArt[genre] = artist.artworkUrl
+            }
+        }
+
+        rankedArtists.take(ARTISTS_TO_RESOLVE)
+            .filter {
+                it.artworkUrl == null ||
+                    it.browseId == null ||
+                    (ArtistFacts.genresAvailable && ArtistFacts.genresFor(it.title).isEmpty())
+            }
+            .forEach { ArtistFacts.noticed(it.title) }
+
+        return genreMs.entries
+            .sortedByDescending { it.value }
+            .map {
+                RankedEntry(
+                    title = it.key,
+                    subtitle = null,
+                    artworkUrl = genreArt[it.key],
+                    browseId = null,
+                    ms = it.value,
+                    plays = genrePlays[it.key] ?: 0,
+                )
+            }
+    }
 
     /**
      * The people named on a track's credit.
@@ -981,6 +1033,21 @@ data class RankedEntry(
     val ms: Long,
     val plays: Int,
 )
+
+/** A calendar year, for the Replay year story. See [ListeningStats.year]. */
+data class ReplayYearData(
+    val year: Int,
+    val summary: ReplaySummary,
+    /** Milliseconds listened per day, keyed `YYYY-MM-DD`. Days with nothing are absent. */
+    val dayMs: Map<String, Long>,
+    /** Each month's top song, oldest month first. Months with nothing are absent. */
+    val monthTops: List<ReplayMonthTop>,
+    /** The song played most on [ReplaySummary.busiestDay], when the months kept per-day counts. */
+    val busiestDaySong: Song?,
+)
+
+/** One month's top song. */
+data class ReplayMonthTop(val month: YearMonth, val song: RankedSong)
 
 /** A song row, which keeps the whole [Song] so tapping it can play it. */
 data class RankedSong(val song: Song, val ms: Long, val plays: Int)

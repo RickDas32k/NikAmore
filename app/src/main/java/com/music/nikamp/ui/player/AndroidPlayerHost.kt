@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.nikamp.data.canvas.CanvasArtwork
 import com.music.nikamp.data.canvas.CanvasRepository
-import com.music.nikamp.data.listentogether.ListenTogether
 import com.music.nikamp.data.lyrics.LyricLine
 import com.music.nikamp.data.lyrics.LyricsTranslation
 import com.music.nikamp.data.model.Song
@@ -40,9 +39,9 @@ import kotlin.math.roundToInt
 
 /**
  * The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder,
- * AudioRouting and the music stream's volume, the party, and the lyric
- * translation endpoint — each exactly what the player read directly before it
- * moved into the shared module.
+ * AudioRouting and the music stream's volume, and the lyric translation
+ * endpoint — each exactly what the player read directly before it moved into
+ * the shared module.
  */
 class AndroidPlayerHost(context: Context) : PlayerHost {
     private val app = context.applicationContext
@@ -141,12 +140,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             .stateIn(scope, SharingStarted.Eagerly, AudioOutputStatus.current.value.toOutputFormat())
     }
 
-    override val party: StateFlow<PartyUi> by lazy {
-        ListenTogether.state
-            .map { it.toPartyUi() }
-            .stateIn(scope, SharingStarted.Eagerly, ListenTogether.state.value.toPartyUi())
-    }
-
     override suspend fun translateLyrics(
         trackId: String,
         lines: List<LyricLine>,
@@ -223,14 +216,6 @@ private fun AudioOutputStatus.Snapshot.toOutputFormat(): OutputFormatUi {
     }
     return OutputFormatUi(summary = summary, carriesHiRes = carriesHiRes)
 }
-
-private fun ListenTogether.State.toPartyUi() = PartyUi(
-    inParty = inParty,
-    controlsLocked = controlsLocked,
-    members = members,
-    you = you,
-    code = code,
-)
 
 /**
  * The volume bar's level: the receiver's while the music is on one, the music

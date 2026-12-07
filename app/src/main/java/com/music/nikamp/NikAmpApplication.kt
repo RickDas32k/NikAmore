@@ -30,11 +30,11 @@ import com.music.nikamp.playback.BoundedContextPersistence
 import com.music.nikamp.playback.OriginalVersion
 import com.music.nikamp.data.innertube.Innertube
 import com.music.nikamp.data.innertube.AndroidStreamHooks
-import com.music.nikamp.data.listentogether.ListenTogether
 import com.music.nikamp.data.scrobbling.LastFM
 import com.music.nikamp.data.settings.AppSettings
 import com.music.nikamp.data.settings.SearchHistory
 import com.music.nikamp.data.sources.SourceRegistry
+import com.music.nikamp.data.stats.AccountReplay
 import com.music.nikamp.data.stats.ArtistFacts
 import com.music.nikamp.data.stats.ListeningStats
 import com.music.nikamp.download.Downloads
@@ -49,7 +49,7 @@ class NikAmpApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         // The player is drawn by the shared UI module; this is what it reads
-        // underneath — settings, the Canvas decoder, outputs, the party.
+        // underneath — settings, the Canvas decoder, and outputs.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.nikamp.ui.AppUi.install(com.music.nikamp.ui.AndroidAppUiHost)
@@ -119,15 +119,9 @@ class NikAmpApplication : Application(), SingletonImageLoader.Factory {
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
         com.music.nikamp.playback.audio.LosslessOutput.init(this)
-        // Restores a party this device is still a member of, so a process death
-        // mid-session is something the rest of the party never sees. The socket
-        // and the clock offset are not restored — both are re-established on
-        // the next connect, which is the only way to be sure they are current.
-        ListenTogether.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
-        com.music.nikamp.playback.PartyPersonalQueueStash.init(this)
         // Which tracks the listener has reverted to YouTube's own upload. Read
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
@@ -139,6 +133,7 @@ class NikAmpApplication : Application(), SingletonImageLoader.Factory {
         // PlaybackService because the Replay page reads it from the UI side and
         // both live in this process — one owner, one directory.
         ListeningStats.init(this)
+        AccountReplay.init(this)
         // After AppSettings, whose switch decides whether half of it runs.
         ArtistFacts.init(this)
         // One cache directory can only be opened once per process, and

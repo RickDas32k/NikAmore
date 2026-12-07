@@ -30,7 +30,6 @@ import android.os.Process
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.music.nikamp.data.YtMusicRepository
-import com.music.nikamp.data.listentogether.ListenTogether
 import com.music.nikamp.data.model.SearchFilter
 import com.music.nikamp.data.model.SearchResult
 import com.music.nikamp.data.settings.AppSettings
@@ -88,22 +87,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         return file.absolutePath
     }
 
-    /**
-     * Whether analysis is switched off entirely right now.
-     *
-     * A party never mixes — [com.music.nikamp.playback.CrossfadeController]
-     * refuses to plan a transition while one is running, because every member
-     * would start the next track at a moment their own copy of the audio
-     * decided on. Measuring for a transition that cannot happen is then pure
-     * cost, and not a small one: a whole-track decode, two ONNX passes, and for
-     * an uncached track a megabyte fetched over the same connection the party's
-     * own sync is sharing.
-     *
-     * Read fresh at every entry point and between the stages of a pass in
-     * flight, rather than latched when the party starts, so joining one stops
-     * the work already running instead of only the work not yet queued.
-     */
-    private val stopped: Boolean get() = ListenTogether.state.value.inParty
+    private val stopped: Boolean get() = false
 
     /**
      * Resolved on first use, not at construction, for the reason [AnalysisStore]

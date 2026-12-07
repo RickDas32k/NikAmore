@@ -364,7 +364,7 @@ object AppSettings {
     val onboardingComplete = MutableStateFlow(false)
 
     /** Requests a sustained high-refresh UI. Off keeps Android's automatic policy. */
-    val highPerformanceMode = MutableStateFlow(false)
+    val highPerformanceMode = MutableStateFlow(true)
 
     /** Preferred UI refresh rate while [highPerformanceMode] is enabled. */
     val performanceRefreshRate = MutableStateFlow(DEFAULT_PERFORMANCE_REFRESH_RATE)
@@ -454,6 +454,18 @@ object AppSettings {
 
     /** Tries Spotify before Apple Music and the other animated-art providers. */
     val prioritizeSpotifyCanvas = MutableStateFlow(false)
+
+    /** Whether the shared lyrics card/video carries the PineApple Music mark. */
+    val lyricsCardLogo = MutableStateFlow(true)
+
+    /** Calendar year whose December Recap landing screen has already been shown/dismissed. */
+    val recapLandingSeenYear = MutableStateFlow(0)
+
+    /** App version code for which the Recap landing screen has already been shown. */
+    val recapLandingSeenVersion = MutableStateFlow(0)
+
+    /** Calendar year whose pre-December 20 "coming soon" banner has been shown. */
+    val recapComingSoonSeenYear = MutableStateFlow(0)
 
     /**
      * Secondary artist art: a user-hosted artist-signature API used only when
@@ -853,9 +865,11 @@ object AppSettings {
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
-        reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
-        highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+        reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
+        val defaultHighPerf = !(reduceAnimation.value || reduceDynamicBlur.value)
+        highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, defaultHighPerf)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
         )
@@ -882,6 +896,10 @@ object AppSettings {
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
+        lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
+        recapLandingSeenYear.value = prefs.getInt(KEY_RECAP_LANDING_SEEN_YEAR, 0)
+        recapLandingSeenVersion.value = prefs.getInt(KEY_RECAP_LANDING_SEEN_VERSION, 0)
+        recapComingSoonSeenYear.value = prefs.getInt(KEY_RECAP_COMING_SOON_SEEN_YEAR, 0)
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
@@ -1445,6 +1463,30 @@ object AppSettings {
     fun setPrioritizeSpotifyCanvas(value: Boolean) {
         prioritizeSpotifyCanvas.value = value
         prefs.edit().putBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, value).apply()
+    }
+
+    fun setLyricsCardLogo(value: Boolean) {
+        lyricsCardLogo.value = value
+        prefs.edit().putBoolean(KEY_LYRICS_CARD_LOGO, value).apply()
+    }
+
+    fun setRecapLandingSeen(year: Int, versionCode: Int) {
+        recapLandingSeenYear.value = year
+        recapLandingSeenVersion.value = versionCode
+        prefs.edit()
+            .putInt(KEY_RECAP_LANDING_SEEN_YEAR, year)
+            .putInt(KEY_RECAP_LANDING_SEEN_VERSION, versionCode)
+            .apply()
+    }
+
+    fun setRecapLandingSeenYear(year: Int) {
+        recapLandingSeenYear.value = year
+        prefs.edit().putInt(KEY_RECAP_LANDING_SEEN_YEAR, year).apply()
+    }
+
+    fun setRecapComingSoonSeenYear(year: Int) {
+        recapComingSoonSeenYear.value = year
+        prefs.edit().putInt(KEY_RECAP_COMING_SOON_SEEN_YEAR, year).apply()
     }
 
     fun setSignatureApiEnabled(value: Boolean) {
@@ -2039,6 +2081,10 @@ object AppSettings {
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
+    private const val KEY_LYRICS_CARD_LOGO = "lyrics_card_logo"
+    private const val KEY_RECAP_LANDING_SEEN_YEAR = "recap_landing_seen_year"
+    private const val KEY_RECAP_LANDING_SEEN_VERSION = "recap_landing_seen_version"
+    private const val KEY_RECAP_COMING_SOON_SEEN_YEAR = "recap_coming_soon_seen_year"
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"

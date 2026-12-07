@@ -34,7 +34,7 @@ enum class PresencePlatform(val wire: String) { Android("android"), Pc("pc") }
  *
  * Only a random per-install UUID and the platform are sent, never anything
  * about the listener or what they play. This always goes to the official
- * server, not a custom Listen Together one, so the public count is only ours.
+ * server, so the public count is only ours.
  */
 class Presence(
     private val platform: PresencePlatform,

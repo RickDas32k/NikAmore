@@ -3,6 +3,8 @@ package com.music.nikamp.ui.navigation
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.music.nikamp.data.model.HomeShelf
+import com.music.nikamp.ui.screens.SettingsCategory
+import com.music.nikamp.ui.screens.SettingsChoiceKind
 
 /**
  * A page pushed over the tabs: Settings and every page under it, and the
@@ -17,7 +19,6 @@ sealed interface AppRoute {
     data object Settings : AppRoute
     data object AccountScrobbling : AppRoute
     data object Sources : AppRoute
-    data object ListenTogether : AppRoute
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
@@ -27,6 +28,12 @@ sealed interface AppRoute {
 
     /** A Library shelf's "Show all" — its own cards laid out again as a grid. */
     data class LibraryShowAll(val shelf: HomeShelf) : AppRoute
+
+    /** One category of Settings, opened from its row on the main Settings page. */
+    data class SettingsSection(val category: SettingsCategory) : AppRoute
+
+    /** A Settings choice with more options than its row can show, as a page. */
+    data class SettingsChoice(val choice: SettingsChoiceKind) : AppRoute
 }
 
 /**

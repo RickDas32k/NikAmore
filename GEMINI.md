@@ -31,3 +31,4 @@ Whenever any code change, feature addition, bug fix, UI modification, or setting
 
 - **Brand Accent Color**: PineApple Purple (`#A855F7`), matching the PineApple Music logo. Do not use legacy Spotify green (`#1DB954`).
 - **Clean Settings**: Only Google Account / YouTube Music integration is supported. Do not reintroduce removed scrobblers (Spotify, Discord, ListenBrainz, Last.fm) or hidden SMB/WebDAV storage sources unless explicitly requested.
+- **Exclusive Branding**: Never mention, copy, or leave any external/upstream repository or fork name anywhere in code, comments, `CHANGELOG.md`, `README.md`, documentation, UI strings, or responses. Always refer to the app strictly as **PineApple Music** (keeping `NikAmp` / `nikamp` only for existing internal package/artifact identifiers).
