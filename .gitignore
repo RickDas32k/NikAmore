@@ -32,8 +32,16 @@ Thumbs.db
 
 # Release signing — never commit the key or its passwords
 keystore.properties
+*.keystore.properties
+signing.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pk8
+*.pem
+*.idsig
+apksigner*
 
 # Project scratch / debug artifacts
 .shots/
@@ -46,6 +54,7 @@ AGENTS.md
 
 # Built packages — release APKs/bundles are handed out, never committed
 *.apk
+*.apks
 *.aab
 
 # Claude Code session files (launch configs, worktrees)
